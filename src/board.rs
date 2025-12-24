@@ -1,4 +1,4 @@
-use std::ops;
+use std::{ops, cmp};
 use strum_macros::{Display, EnumCount, EnumIter, EnumString};
 use strum::EnumCount;
 
@@ -110,6 +110,37 @@ impl ops::Shr<u8> for Bitboard {
     fn shr(self, rhs: u8) -> Self::Output {
         Bitboard(self.0 >> rhs)
     }    
+}
+
+// Allow bitwise with u64 for convience
+impl ops::BitAnd<u64> for Bitboard {
+    type Output = Bitboard;
+
+    fn bitand(self, rhs: u64) -> Self::Output {
+        Bitboard(self.0 & rhs)
+    }
+}
+
+impl ops::BitOr<u64> for Bitboard {
+    type Output = Bitboard;
+
+    fn bitor(self, rhs: u64) -> Self::Output {
+        Bitboard(self.0 | rhs)
+    }
+}
+
+impl ops::BitXor<u64> for Bitboard {
+    type Output = Bitboard;
+
+    fn bitxor(self, rhs: u64) -> Self::Output {
+        Bitboard(self.0 ^ rhs)
+    }
+}
+
+impl cmp::PartialEq<u64> for Bitboard {
+    fn eq(&self, other: &u64) -> bool {
+        self.0 == *other
+    }
 }
 
 impl ops::Index<Square> for Bitboard {
