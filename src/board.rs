@@ -1,4 +1,4 @@
-use std::{ops, cmp};
+use std::ops;
 use strum_macros::{Display, EnumCount, EnumIter, EnumString};
 use strum::EnumCount;
 
@@ -16,19 +16,22 @@ pub enum Square {
 }
 
 impl Square {
+    /// Get the file (0-7) of the square
     #[inline]
-    pub const fn file(self) -> u8 {
-        (self as u8) & 7        // Same as modulo by 2^3, since 7 = 0b111
+    pub const fn file(self) -> usize {
+        (self as usize) & 7        // Same as modulo by 2^3, since 7 = 0b111
     }
 
+    /// Get the rank (0-7) of the square
     #[inline]
-    pub const fn rank(self) -> u8 {
-        (self as u8) >> 3       // Same as floor dividing by 2^3
+    pub const fn rank(self) -> usize {
+        (self as usize) >> 3       // Same as floor dividing by 2^3
     }
 
+    /// Get the index (0-63) of the square
     #[inline]
-    pub const fn index(self) -> u8 {
-        self as u8
+    pub const fn index(self) -> usize {
+        self as usize
     }
 
     /// Creates a `Square` from its corresponding index (0-63).
@@ -44,7 +47,7 @@ impl Square {
     /// assert_eq!(sq, Square::B1);
     /// ```
     #[inline]
-    pub unsafe fn from_index_unchecked(idx: u8) -> Self {
+    pub const unsafe fn from_index_unchecked(idx: u8) -> Self {
         unsafe { std::mem::transmute(idx) }
     }
 }
@@ -77,6 +80,12 @@ impl ops::BitAnd for Bitboard {
     }
 }
 
+impl ops::BitAndAssign for Bitboard {
+    fn bitand_assign(&mut self, rhs: Self) {
+        *self = *self & rhs;
+    }
+}
+
 impl ops::BitOr for Bitboard{
     type Output = Self;
     fn bitor(self, rhs: Self) -> Self::Output {
@@ -84,10 +93,22 @@ impl ops::BitOr for Bitboard{
     }
 }
 
+impl ops::BitOrAssign for Bitboard {
+    fn bitor_assign(&mut self, rhs: Self) {
+        *self = *self | rhs;
+    }
+}
+
 impl ops::BitXor for Bitboard {
     type Output = Self;
     fn bitxor(self, rhs: Self) -> Self::Output {
         Bitboard(self.0 ^ rhs.0)
+    }
+}
+
+impl ops::BitXorAssign for Bitboard {
+    fn bitxor_assign(&mut self, rhs: Self) {
+        *self = *self ^ rhs;
     }
 }
 
@@ -119,8 +140,27 @@ impl From<Square> for Bitboard {
     }
 }
 
+/// Allows indexing into an array of `Bitboard`s using `Square` Enum variants
+/// if the number of elements in the array equals the number of squares.
+/// This is useful for indexing into attack map tables.
+impl ops::Index<Square> for [Bitboard; Square::COUNT] {
+    type Output = Bitboard;
+
+    fn index(&self, square: Square) -> &Self::Output {
+        &self[square as usize]
+    }
+}
+
+impl ops::IndexMut<Square> for [Bitboard; Square::COUNT] {
+    fn index_mut(&mut self, square: Square) -> &mut Self::Output {
+        &mut self[square as usize]
+    }
+}
+
 impl Bitboard {
     pub const EMPTY: Bitboard = Bitboard(0);
+    pub const BOARD_HEIGHT: usize = 8;
+    pub const BOARD_WIDTH: usize = 8;
 
     // FILE Masks
     pub const FILE_A: Bitboard = Bitboard(0x0101010101010101);
@@ -141,10 +181,112 @@ impl Bitboard {
     pub const RANK_7: Bitboard = Bitboard(0x00FF000000000000);
     pub const RANK_8: Bitboard = Bitboard(0xFF00000000000000);
 
-    /// Checks if a bitboard contains a given square/piece at the square.
+    pub const DIAGONALS_MASK: [Bitboard; Square::COUNT] = Bitboard::init_diagonal_masks();
+
+    /// Initialise the DIAGONALS_MASK array
+    pub const fn init_diagonal_masks() -> [Bitboard; Square::COUNT] {
+        let mut diagonal_masks = [Bitboard::EMPTY; Square::COUNT];
+
+        let mut i = 0;
+        while i < Square::COUNT {
+            let sq = unsafe{ Square::from_index_unchecked(i as u8) };
+            diagonal_masks[i] = Self::generate_diagonal_masks(sq);
+
+            i += 1;
+        }
+
+        diagonal_masks
+    }
+
+    /// Generates a mask for both diagonals going through a given `square`
+    const fn generate_diagonal_masks(square: Square) -> Bitboard {
+        // Cannot use actual Bitboard to iteratively build mask since bitwise operations are const fn.
+        let mut mask = 0u64;        
+
+        // cmp::min does not work in this const context. Need to define custom min that does work.
+        const fn min(a: usize, b: usize) -> usize {
+            if a < b { a } else { b }
+        }
+
+        // Fill out bottom left to top right diagonal. 
+        let mut i_file = square.file().saturating_sub(square.rank());
+        let mut i_rank = square.rank().saturating_sub(square.file());
+
+        while (i_file < Self::BOARD_HEIGHT) && (i_rank < Self::BOARD_WIDTH) {
+            let square_index = i_rank * 8 + i_file;
+            let sq_bb = 1u64 << square_index;
+            mask |= sq_bb;
+
+            i_file += 1;
+            i_rank += 1;
+        }
+
+        // Fill out top left to bottom right diagonal
+        i_file = min(square.file() + square.rank(), Self::BOARD_HEIGHT - 1);
+        i_rank = square.file() + square.rank() - i_file;
+
+        while i_rank < Self::BOARD_WIDTH {
+            let square_index = i_rank * 8 + i_file;
+            let sq_bb = 1u64 << square_index;
+            mask |= sq_bb;
+            
+            // i_file is unsigned. Cannot check i_file >= 0 in loop condition.
+            if i_file == 0 {
+                break;
+            }
+
+            i_file -= 1;
+            i_rank += 1;
+        }
+
+        Bitboard(mask)
+    }
+
+    /// Get the value at `square`
     #[inline]
     pub fn get(&self, square: Square) -> bool {
         (self.0 >> (square as u8)) & 1 != 0
+    }
+
+    /// Get the file mask for the given file index (0-7)
+    #[inline]
+    pub fn get_file_mask(square: Square) -> Bitboard {
+        let file = square.file();
+
+        match file {
+            0 => Bitboard::FILE_A,
+            1 => Bitboard::FILE_B,
+            2 => Bitboard::FILE_C,
+            3 => Bitboard::FILE_D,
+            4 => Bitboard::FILE_E,
+            5 => Bitboard::FILE_F,
+            6 => Bitboard::FILE_G,
+            7 => Bitboard::FILE_H,
+            _ => panic!("Logic Error: file index out of bounds (must be 0-7). Got {}", file)
+        }
+    }
+
+    /// Get the rank mask for the given rank index (0-7)
+    #[inline]
+    pub fn get_rank_mask(square: Square) -> Bitboard {
+        let rank = square.rank();
+
+        match rank {
+            0 => Bitboard::RANK_1,
+            1 => Bitboard::RANK_2,
+            2 => Bitboard::RANK_3,
+            3 => Bitboard::RANK_4,
+            4 => Bitboard::RANK_5,
+            5 => Bitboard::RANK_6,
+            6 => Bitboard::RANK_7,
+            7 => Bitboard::RANK_8,
+            _ => panic!("Logic Error: rank index out of bounds (must be 0-7). Got {}", rank)
+        }
+    }
+
+    #[inline]
+    pub fn get_diagonal_mask(square: Square) -> Bitboard {
+        Self::DIAGONALS_MASK[square]
     }
 
     /// Moves a piece from `from` to `to`.
@@ -183,5 +325,38 @@ impl Bitboard {
         );
 
         self.0 &= !(1u64 << (square as u8));
+    }
+}
+
+
+#[cfg(test)]
+mod test {
+    use crate::{board, test_support};
+
+    #[test]
+    #[ignore]
+    fn show_diagonal_mask() {
+        println!();
+        let square = board::Square::C8;
+        let mask = board::Bitboard::get_diagonal_mask(square);
+
+        println!("Testing square: {:?} ({})", square, square.index());
+        test_support::bitboard_pprint(mask);
+    }
+
+    #[test]
+    fn test_get_file_mask() {
+        let square = board::Square::B2;
+        let file_mask = board::Bitboard::get_file_mask(square);
+
+        assert_eq!(file_mask, board::Bitboard::FILE_B);
+    }
+
+    #[test]
+    fn test_get_rank_mask() {
+        let square = board::Square::H6;
+        let rank_mask = board::Bitboard::get_rank_mask(square);
+
+        assert_eq!(rank_mask, board::Bitboard::RANK_6);
     }
 }
