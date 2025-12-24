@@ -1,8 +1,8 @@
 use std::ops;
-use strum::IntoEnumIterator;
-use strum_macros::EnumIter;
+use strum_macros::{Display, EnumCount, EnumIter, EnumString};
+use strum::EnumCount;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, EnumIter)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, EnumIter, EnumString, Display, EnumCount)]
 #[repr(u8)]
 pub enum Square {
     A1 = 0, B1, C1, D1, E1, F1, G1, H1,
@@ -16,8 +16,6 @@ pub enum Square {
 }
 
 impl Square {
-    pub const COUNT: usize = 64;
-
     #[inline]
     pub const fn file(self) -> u8 {
         (self as u8) & 7        // Same as modulo by 2^3, since 7 = 0b111
@@ -28,6 +26,7 @@ impl Square {
         (self as u8) >> 3       // Same as floor dividing by 2^3
     }
 
+    #[inline]
     pub const fn index(self) -> u8 {
         self as u8
     }
@@ -99,6 +98,20 @@ impl ops::Not for Bitboard {
     }
 }
 
+impl ops::Shl<u8> for Bitboard {
+    type Output = Self;
+    fn shl(self, rhs: u8) -> Self::Output {
+        Bitboard(self.0 << rhs)
+    }    
+}
+
+impl ops::Shr<u8> for Bitboard {
+    type Output = Self;
+    fn shr(self, rhs: u8) -> Self::Output {
+        Bitboard(self.0 >> rhs)
+    }    
+}
+
 impl ops::Index<Square> for Bitboard {
     type Output = bool;
 
@@ -109,6 +122,13 @@ impl ops::Index<Square> for Bitboard {
         } else {
             &false
         }
+    }
+}
+
+impl From<Square> for Bitboard {
+    #[inline]
+    fn from(square: Square) -> Self {
+        Bitboard(1u64 << (square as u8))
     }
 }
 
@@ -134,9 +154,9 @@ impl Bitboard {
     pub const RANK_7: Bitboard = Bitboard(0x00FF000000000000);
     pub const RANK_8: Bitboard = Bitboard(0xFF00000000000000);
 
-    /// Checks if a square on the board is occupied by a piece.
+    /// Checks if a bitboard contains a given square/piece at the square.
     #[inline]
-    pub fn is_occupied(&self, square: Square) -> bool {
+    pub fn contains(&self, square: Square) -> bool {
         self[square]
     }
 
@@ -176,12 +196,5 @@ impl Bitboard {
         );
 
         self.0 &= !(1u64 << (square as u8));
-    }
-}
-
-impl From<Square> for Bitboard {
-    #[inline]
-    fn from(square: Square) -> Self {
-        Bitboard(1u64 << (square as u8))
     }
 }
