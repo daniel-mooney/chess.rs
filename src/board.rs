@@ -17,18 +17,39 @@ pub enum Square {
 
 impl Square {
     /// Get the file (0-7) of the square
+    /// 
+    /// # Examples
+    /// ```
+    /// # use engine::board::Square;
+    /// let sq = Square::C4;
+    /// assert_eq!(sq.file(), 2);
+    /// ```
     #[inline]
     pub const fn file(self) -> usize {
         (self as usize) & 7        // Same as modulo by 2^3, since 7 = 0b111
     }
 
     /// Get the rank (0-7) of the square
+    /// 
+    /// # Examples
+    /// ```
+    /// # use engine::board::Square;
+    /// let sq = Square::C4;
+    /// assert_eq!(sq.rank(), 3);
+    /// ```
     #[inline]
     pub const fn rank(self) -> usize {
         (self as usize) >> 3       // Same as floor dividing by 2^3
     }
 
     /// Get the index (0-63) of the square
+    /// 
+    /// # Examples
+    /// ```
+    /// # use engine::board::Square;
+    /// let sq = Square::A2;
+    /// assert_eq!(sq.index(), 8);
+    /// ```
     #[inline]
     pub const fn index(self) -> usize {
         self as usize
@@ -67,14 +88,16 @@ impl TryFrom<u8> for Square {
 }
 
 
-/// A Bitboard is a binary representation of a chess board.
+/// A `Bitboard` is a binary representation of a chess board.
 /// Each bit represents a single square. 
-/// A bit is set to 1 if it is occupied and 0 if not. 0 and 1 can be used to represent other things.
+/// A bit is set to 1 if it is occupied and 0 if not.
+/// 0 and 1 can be also used to represent other things in a `Bitboard`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bitboard(pub u64);
 
 impl ops::BitAnd for Bitboard {
     type Output = Self;
+
     fn bitand(self, rhs: Self) -> Self::Output {
         Bitboard(self.0 & rhs.0)
     }
@@ -88,6 +111,7 @@ impl ops::BitAndAssign for Bitboard {
 
 impl ops::BitOr for Bitboard{
     type Output = Self;
+
     fn bitor(self, rhs: Self) -> Self::Output {
         Bitboard(self.0 | rhs.0)
     }
@@ -101,6 +125,7 @@ impl ops::BitOrAssign for Bitboard {
 
 impl ops::BitXor for Bitboard {
     type Output = Self;
+
     fn bitxor(self, rhs: Self) -> Self::Output {
         Bitboard(self.0 ^ rhs.0)
     }
@@ -114,6 +139,7 @@ impl ops::BitXorAssign for Bitboard {
 
 impl ops::Not for Bitboard {
     type Output = Self;
+
     fn not(self) -> Self::Output {
         Bitboard(!self.0)
     }
@@ -121,6 +147,7 @@ impl ops::Not for Bitboard {
 
 impl ops::Shl<u8> for Bitboard {
     type Output = Self;
+
     fn shl(self, rhs: u8) -> Self::Output {
         Bitboard(self.0 << rhs)
     }    
@@ -128,6 +155,7 @@ impl ops::Shl<u8> for Bitboard {
 
 impl ops::Shr<u8> for Bitboard {
     type Output = Self;
+
     fn shr(self, rhs: u8) -> Self::Output {
         Bitboard(self.0 >> rhs)
     }    
@@ -284,6 +312,7 @@ impl Bitboard {
         }
     }
 
+    /// Get the mask for both diagonals going through `square`
     #[inline]
     pub fn get_diagonal_mask(square: Square) -> Bitboard {
         Self::DIAGONALS_MASK[square]
