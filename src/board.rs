@@ -112,50 +112,6 @@ impl ops::Shr<u8> for Bitboard {
     }    
 }
 
-// Allow bitwise with u64 for convience
-impl ops::BitAnd<u64> for Bitboard {
-    type Output = Bitboard;
-
-    fn bitand(self, rhs: u64) -> Self::Output {
-        Bitboard(self.0 & rhs)
-    }
-}
-
-impl ops::BitOr<u64> for Bitboard {
-    type Output = Bitboard;
-
-    fn bitor(self, rhs: u64) -> Self::Output {
-        Bitboard(self.0 | rhs)
-    }
-}
-
-impl ops::BitXor<u64> for Bitboard {
-    type Output = Bitboard;
-
-    fn bitxor(self, rhs: u64) -> Self::Output {
-        Bitboard(self.0 ^ rhs)
-    }
-}
-
-impl cmp::PartialEq<u64> for Bitboard {
-    fn eq(&self, other: &u64) -> bool {
-        self.0 == *other
-    }
-}
-
-impl ops::Index<Square> for Bitboard {
-    type Output = bool;
-
-    fn index(&self, index: Square) -> &Self::Output {
-        let bit_is_set = self.0 & (1u64 << index as u8) != 0;
-        if bit_is_set {
-            &true
-        } else {
-            &false
-        }
-    }
-}
-
 impl From<Square> for Bitboard {
     #[inline]
     fn from(square: Square) -> Self {
@@ -187,15 +143,15 @@ impl Bitboard {
 
     /// Checks if a bitboard contains a given square/piece at the square.
     #[inline]
-    pub fn contains(&self, square: Square) -> bool {
-        self[square]
+    pub fn get(&self, square: Square) -> bool {
+        (self.0 >> (square as u8)) & 1 != 0
     }
 
     /// Moves a piece from `from` to `to`.
     #[inline]
     pub fn move_piece(&mut self, from: Square, to: Square) {
         debug_assert!(
-            self[from],
+            self.get(from),
             "Logic Error: Tried to move from empty square {:?}.\nCurrent board: {:?}",
             from,
             self
@@ -208,7 +164,7 @@ impl Bitboard {
     #[inline]
     pub fn add_piece(&mut self, square: Square) {
         debug_assert!(
-            !self[square],
+            !self.get(square),
             "Logic Error: Tried to add to occupied square {:?}.\nCurrent board: {:?}",
             square,
             self
@@ -220,7 +176,7 @@ impl Bitboard {
     #[inline]
     pub fn remove_piece(&mut self, square: Square) {
         debug_assert!(
-            self[square],
+            self.get(square),
             "Logic Error: Tried to remove from empty square {:?}.\nCurrent board: {:?}",
             square,
             self

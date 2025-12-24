@@ -53,6 +53,8 @@ mod test {
         fixed::init_knight_attacks();
 
         let attack_map = fixed::get_knight_attack_map(board::Square::H4);
+
+        println!();
         test_support::bitboard_pprint(attack_map);
     }
 
@@ -62,6 +64,8 @@ mod test {
         fixed::init_king_attacks();
 
         let attack_map = fixed::get_king_attack_map(board::Square::D5);
+
+        println!();
         test_support::bitboard_pprint(attack_map);
     }
 }
