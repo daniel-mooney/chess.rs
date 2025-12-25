@@ -71,6 +71,18 @@ impl Square {
     pub const unsafe fn from_index_unchecked(idx: u8) -> Self {
         unsafe { std::mem::transmute(idx) }
     }
+
+    /// Reflects a square about a horizontal axis splitting the board in two.
+    /// 
+    /// # Examples
+    /// ```
+    /// # use engine::board::Square;
+    /// let sq = Square::C2;
+    /// assert_eq!(sq.flip(), Square::C7);
+    /// ```
+    pub fn flip(self) -> Self {
+        todo!() // maybe
+    }
 }
 
 impl TryFrom<u8> for Square {
@@ -92,6 +104,7 @@ impl TryFrom<u8> for Square {
 /// Each bit represents a single square. 
 /// A bit is set to 1 if it is occupied and 0 if not.
 /// 0 and 1 can be also used to represent other things in a `Bitboard`.
+#[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bitboard(pub u64);
 
@@ -105,7 +118,7 @@ impl ops::BitAnd for Bitboard {
 
 impl ops::BitAndAssign for Bitboard {
     fn bitand_assign(&mut self, rhs: Self) {
-        *self = *self & rhs;
+        self.0 &= rhs.0;
     }
 }
 
@@ -119,7 +132,7 @@ impl ops::BitOr for Bitboard{
 
 impl ops::BitOrAssign for Bitboard {
     fn bitor_assign(&mut self, rhs: Self) {
-        *self = *self | rhs;
+        self.0 |= rhs.0;
     }
 }
 
@@ -133,7 +146,7 @@ impl ops::BitXor for Bitboard {
 
 impl ops::BitXorAssign for Bitboard {
     fn bitxor_assign(&mut self, rhs: Self) {
-        *self = *self ^ rhs;
+        self.0 ^= rhs.0;
     }
 }
 
@@ -149,6 +162,7 @@ impl ops::Shl<u8> for Bitboard {
     type Output = Self;
 
     fn shl(self, rhs: u8) -> Self::Output {
+        debug_assert!(rhs < Square::COUNT as u8, "Shifting a bitboard by more than {}", Square::COUNT - 1);
         Bitboard(self.0 << rhs)
     }    
 }
@@ -157,6 +171,7 @@ impl ops::Shr<u8> for Bitboard {
     type Output = Self;
 
     fn shr(self, rhs: u8) -> Self::Output {
+        debug_assert!(rhs < Square::COUNT as u8, "Shifting a bitboard by more than {}", Square::COUNT - 1);
         Bitboard(self.0 >> rhs)
     }    
 }
@@ -277,39 +292,24 @@ impl Bitboard {
     }
 
     /// Get the file mask for the given file index (0-7)
-    #[inline]
     pub fn get_file_mask(square: Square) -> Bitboard {
-        let file = square.file();
+        // TODO: add static arrays, quicker than match.
+        static FILES: [Bitboard; 8] = [
+            Bitboard::FILE_A, Bitboard::FILE_B, Bitboard::FILE_C, Bitboard::FILE_D,
+            Bitboard::FILE_E, Bitboard::FILE_F, Bitboard::FILE_G, Bitboard::FILE_H
+        ];
 
-        match file {
-            0 => Bitboard::FILE_A,
-            1 => Bitboard::FILE_B,
-            2 => Bitboard::FILE_C,
-            3 => Bitboard::FILE_D,
-            4 => Bitboard::FILE_E,
-            5 => Bitboard::FILE_F,
-            6 => Bitboard::FILE_G,
-            7 => Bitboard::FILE_H,
-            _ => panic!("Logic Error: file index out of bounds (must be 0-7). Got {}", file)
-        }
+        FILES[square.file()]
     }
 
     /// Get the rank mask for the given rank index (0-7)
-    #[inline]
     pub fn get_rank_mask(square: Square) -> Bitboard {
-        let rank = square.rank();
+        static RANKS: [Bitboard; 8] = [
+            Bitboard::RANK_1, Bitboard::RANK_2, Bitboard::RANK_3, Bitboard::RANK_4,
+            Bitboard::RANK_5, Bitboard::RANK_6, Bitboard::RANK_7, Bitboard::RANK_8
+        ];
 
-        match rank {
-            0 => Bitboard::RANK_1,
-            1 => Bitboard::RANK_2,
-            2 => Bitboard::RANK_3,
-            3 => Bitboard::RANK_4,
-            4 => Bitboard::RANK_5,
-            5 => Bitboard::RANK_6,
-            6 => Bitboard::RANK_7,
-            7 => Bitboard::RANK_8,
-            _ => panic!("Logic Error: rank index out of bounds (must be 0-7). Got {}", rank)
-        }
+        RANKS[square.rank()]
     }
 
     /// Get the mask for both diagonals going through `square`
