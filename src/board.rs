@@ -26,7 +26,7 @@ impl Square {
     /// ```
     #[inline]
     pub const fn file(self) -> usize {
-        (self as usize) & 7        // Same as modulo by 2^3, since 7 = 0b111
+        (self as usize) & 0b000111        // Same as modulo by 2^3 = 8
     }
 
     /// Get the rank (0-7) of the square
@@ -81,7 +81,10 @@ impl Square {
     /// assert_eq!(sq.flip(), Square::C7);
     /// ```
     pub fn flip(self) -> Self {
-        todo!() // maybe
+        let reflected_index = self.index() ^ 0b111000;  // Flip rank bits
+
+        // Safe since reflected_index is guaranteed to be in 0..63
+        unsafe { Square::from_index_unchecked(reflected_index as u8) }
     }
 }
 
@@ -106,7 +109,7 @@ impl TryFrom<u8> for Square {
 /// 0 and 1 can be also used to represent other things in a `Bitboard`.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Bitboard(pub u64);
+pub struct Bitboard(u64);
 
 impl ops::BitAnd for Bitboard {
     type Output = Self;
@@ -285,15 +288,8 @@ impl Bitboard {
         Bitboard(mask)
     }
 
-    /// Get the value at `square`
-    #[inline]
-    pub fn get(&self, square: Square) -> bool {
-        (self.0 >> (square as u8)) & 1 != 0
-    }
-
     /// Get the file mask for the given file index (0-7)
     pub fn get_file_mask(square: Square) -> Bitboard {
-        // TODO: add static arrays, quicker than match.
         static FILES: [Bitboard; 8] = [
             Bitboard::FILE_A, Bitboard::FILE_B, Bitboard::FILE_C, Bitboard::FILE_D,
             Bitboard::FILE_E, Bitboard::FILE_F, Bitboard::FILE_G, Bitboard::FILE_H
@@ -318,25 +314,18 @@ impl Bitboard {
         Self::DIAGONALS_MASK[square]
     }
 
-    /// Moves a piece from `from` to `to`.
+    /// Check if the bit at `square` is set in a Bitboard
     #[inline]
-    pub fn move_piece(&mut self, from: Square, to: Square) {
-        debug_assert!(
-            self.get(from),
-            "Logic Error: Tried to move from empty square {:?}.\nCurrent board: {:?}",
-            from,
-            self
-        );
-
-        self.0 &= !(1u64 << (from as u8));      // Clear the 'from' square
-        self.0 |= 1u64 << (to as u8);           // Set the 'to' square
+    pub fn is_set(&self, square: Square) -> bool {
+        (self.0 >> (square as u8)) & 1 != 0
     }
 
+    /// Set the bit at `square` in a Bitboard
     #[inline]
-    pub fn add_piece(&mut self, square: Square) {
+    pub fn set(&mut self, square: Square) {
         debug_assert!(
-            !self.get(square),
-            "Logic Error: Tried to add to occupied square {:?}.\nCurrent board: {:?}",
+            !self.is_set(square),
+            "Logic Error: Tried to set an already set square {:?}.\nCurrent board: {:?}",
             square,
             self
         );
@@ -344,16 +333,24 @@ impl Bitboard {
         self.0 |= 1u64 << (square as u8);
     }
 
+    /// Clear the bit at `square` in a Bitboard
     #[inline]
-    pub fn remove_piece(&mut self, square: Square) {
+    pub fn clear(&mut self, square: Square) {
         debug_assert!(
-            self.get(square),
-            "Logic Error: Tried to remove from empty square {:?}.\nCurrent board: {:?}",
+            self.is_set(square),
+            "Logic Error: Tried to clear an already cleared square {:?}.\nCurrent board: {:?}",
             square,
             self
         );
 
         self.0 &= !(1u64 << (square as u8));
+    }
+
+    /// Moves a bit from `from` to `to` in a Bitboard
+    #[inline]
+    pub fn move_bit(&mut self, from: Square, to: Square) {
+        self.clear(from);
+        self.set(to);
     }
 }
 
