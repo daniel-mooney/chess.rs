@@ -17,12 +17,14 @@ pub(super) fn init_sliding_occupancy_masks() {
     init_bishop_occupancy_masks();
 }   
 
+/// Returns the rook occupancy mask for a given square.
 #[inline]
 pub(super) fn get_rook_occupancy_mask(square: Square) -> Bitboard {
     let occupancy_masks = ROOK_OCCUPANCY_MASKS.get().expect("Rook occupancy masks not initialised");
     occupancy_masks[square]
 }
 
+/// Returns the bishop occupancy mask for a given square.
 #[inline]
 pub(super) fn get_bishop_occupancy_mask(square: Square) -> Bitboard {
     let occupancy_masks = BISHOP_OCCUPANCY_MASKS.get().expect("Bishop occupancy masks not initialised");

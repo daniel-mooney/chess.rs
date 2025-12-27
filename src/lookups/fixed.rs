@@ -1,6 +1,6 @@
 #![allow(unused_parens)]
 
-use crate::board::{Bitboard, Square};
+use crate::board::{Bitboard, Square, Color};
 
 use std::sync::OnceLock;
 use strum::{EnumCount, IntoEnumIterator};
@@ -10,14 +10,57 @@ static PAWN_ATTACKS: OnceLock<[Bitboard; Square::COUNT]> = OnceLock::new();
 static KING_ATTACKS: OnceLock<[Bitboard; Square::COUNT]> = OnceLock::new();
 static KNIGHT_ATTACKS: OnceLock<[Bitboard; Square::COUNT]> = OnceLock::new();
 
+// ===================================== Public API ====================================== //
 
-pub(super) fn init_fixed_attacks() {
+pub fn init_fixed_attacks() {
     init_pawn_attacks();
     init_king_attacks();
     init_knight_attacks();
 }
 
+#[inline]
+pub fn get_pawn_attack_map(square: Square, color: Color) -> Bitboard {
+    todo!()
+}
+
+/// Returns a `Bitboard` corresponding to a knight's attack map on a given `square`.
+/// 
+/// # Panics
+/// Panics if `init_knight_attacks()` has not been called before this function is first called.
+#[inline]
+pub fn get_knight_attack_map(square: Square) -> Bitboard {
+    let attacks = KNIGHT_ATTACKS.get().expect("Knight attacks not initialised");
+    attacks[square]
+}
+
+/// Returns a `Bitboard` corresponding to a king's attack map on a given `square`.
+/// 
+/// # Panics
+/// Panics if `init_king_attacks()` has not been called before this function is first called.
+#[inline]
+pub fn get_king_attack_map(square: Square) -> Bitboard {
+    let attacks = KING_ATTACKS.get().expect("King attacks not initialised");
+    attacks[square]
+}
+
+// ==================================== Private Helpers ====================================== //
+
 fn init_pawn_attacks() {
+    if PAWN_ATTACKS.get().is_some() {
+        warn!("Pawn attacks is already initialised.");
+        return;
+    }
+
+    let mut pawn_attacks = [Bitboard::EMPTY; Square::COUNT];
+
+    for sq in Square::iter() {
+        pawn_attacks[sq] = generate_pawn_attack(sq);
+    }
+
+    PAWN_ATTACKS.set(pawn_attacks).ok();        // Already checked if OnceLock was initialised.
+}
+
+fn generate_pawn_attack(square: Square) -> Bitboard {
     todo!()
 }
 
@@ -55,16 +98,6 @@ fn generate_king_attack(square: Square) -> Bitboard {
     attack_mask
 }
 
-/// Returns a `Bitboard` corresponding to a king's attack map on a given `square`.
-/// 
-/// # Panics
-/// Panics if `init_king_attacks()` has not been called before this function is first called.
-#[inline]
-pub fn get_king_attack_map(square: Square) -> Bitboard {
-    let attacks = KING_ATTACKS.get().expect("King attacks not initialised");
-    attacks[square]
-}
-
 /// Initialises the knight piece attack map `Bitboard`s.
 fn init_knight_attacks() {
     if KNIGHT_ATTACKS.get().is_some() {
@@ -99,16 +132,6 @@ fn generate_knight_attack(square: Square) -> Bitboard {
     );
 
     attack_mask
-}
-
-/// Returns a `Bitboard` corresponding to a knight's attack map on a given `square`.
-/// 
-/// # Panics
-/// Panics if `init_knight_attacks()` has not been called before this function is first called.
-#[inline]
-pub fn get_knight_attack_map(square: Square) -> Bitboard {
-    let attacks = KNIGHT_ATTACKS.get().expect("Knight attacks not initialised");
-    attacks[square]
 }
 
 

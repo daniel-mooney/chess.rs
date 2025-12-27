@@ -2,6 +2,24 @@ use std::ops;
 use strum_macros::{Display, EnumCount, EnumIter, EnumString};
 use strum::EnumCount;
 
+
+#[derive(EnumCount, Clone, Copy, PartialEq, Eq)]
+pub enum Piece { Pawn, Knight, Bishop, Rook, Queen, King }
+
+
+#[derive(EnumCount, Clone, Copy, PartialEq, Eq)]
+pub enum Color { White, Black }
+
+impl Color {
+    pub fn opposite(self) -> Self {
+        match self {
+            Self::White => Self::Black,
+            Self::Black => Self::White
+        }
+    }
+}
+
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, EnumIter, EnumString, Display, EnumCount)]
 #[repr(u8)]
 pub enum Square {
@@ -183,6 +201,18 @@ impl From<Square> for Bitboard {
     #[inline]
     fn from(square: Square) -> Self {
         Bitboard(1u64 << (square as u8))
+    }
+}
+
+impl<const N: usize> From<&[Square; N]> for Bitboard {
+    fn from(value: &[Square; N]) -> Self {
+        let mut bitboard = Bitboard::EMPTY;
+
+        for &sq in value {
+            bitboard.set(sq);
+        }
+
+        bitboard
     }
 }
 
