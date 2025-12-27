@@ -6,21 +6,29 @@ use std::sync::OnceLock;
 use strum::{EnumCount, IntoEnumIterator};
 use log::warn;
 
-static PAWN_ATTACKS: OnceLock<[Bitboard; Square::COUNT]> = OnceLock::new();
 static KING_ATTACKS: OnceLock<[Bitboard; Square::COUNT]> = OnceLock::new();
 static KNIGHT_ATTACKS: OnceLock<[Bitboard; Square::COUNT]> = OnceLock::new();
 
 // ===================================== Public API ====================================== //
 
 pub fn init_fixed_attacks() {
-    init_pawn_attacks();
+    // init_pawn_attacks();
     init_king_attacks();
     init_knight_attacks();
 }
 
+/// Returns a `Bitboard` corresponding to a pawn's attack map on a given `square` and `color`.
+/// # Panics
+/// Panics if `init_pawn_attacks()` has not been called before this function is first called.
 #[inline]
-pub fn get_pawn_attack_map(square: Square, color: Color) -> Bitboard {
-    todo!()
+pub fn get_pawn_attack_mask(square: Square, color: Color) -> Bitboard {
+    generate_pawn_attack(square, color)     // Quicker to calculate bitboard than have a lookup
+}
+
+/// Returns a `Bitboard` corresponding to a pawn's push mask on a given `square` and `color`.
+#[inline]
+pub fn get_pawn_push_mask(square: Square, color: Color) -> Bitboard {
+    generate_pawn_push(square, color)       // Quicker to calculate bitboard than have a lookup
 }
 
 /// Returns a `Bitboard` corresponding to a knight's attack map on a given `square`.
@@ -28,7 +36,7 @@ pub fn get_pawn_attack_map(square: Square, color: Color) -> Bitboard {
 /// # Panics
 /// Panics if `init_knight_attacks()` has not been called before this function is first called.
 #[inline]
-pub fn get_knight_attack_map(square: Square) -> Bitboard {
+pub fn get_knight_attack_mask(square: Square) -> Bitboard {
     let attacks = KNIGHT_ATTACKS.get().expect("Knight attacks not initialised");
     attacks[square]
 }
@@ -38,30 +46,53 @@ pub fn get_knight_attack_map(square: Square) -> Bitboard {
 /// # Panics
 /// Panics if `init_king_attacks()` has not been called before this function is first called.
 #[inline]
-pub fn get_king_attack_map(square: Square) -> Bitboard {
+pub fn get_king_attack_mask(square: Square) -> Bitboard {
     let attacks = KING_ATTACKS.get().expect("King attacks not initialised");
     attacks[square]
 }
 
 // ==================================== Private Helpers ====================================== //
 
-fn init_pawn_attacks() {
-    if PAWN_ATTACKS.get().is_some() {
-        warn!("Pawn attacks is already initialised.");
-        return;
+// fn init_pawn_attacks() {
+//     if PAWN_ATTACKS.get().is_some() {
+//         warn!("Pawn attacks is already initialised.");
+//         return;
+//     }
+
+//     let mut pawn_attacks = [[Bitboard::EMPTY; Square::COUNT]; Color::COUNT];
+
+//     for color in Color::iter() {
+//         for sq in Square::iter() {
+//             pawn_attacks[color][sq] = generate_pawn_attack(sq, color);
+//         }
+//     }
+
+//     PAWN_ATTACKS.set(pawn_attacks).ok();        // Already checked if OnceLock was initialised.
+// }
+
+fn generate_pawn_attack(square: Square, color: Color) -> Bitboard {
+    let sq_bb = Bitboard::from(square);
+    let on_a = sq_bb & !Bitboard::FILE_A;
+    let on_h = sq_bb & !Bitboard::FILE_H;
+
+    match color {
+        Color::White => {
+            on_a << 7 | on_h << 9
+        },
+        Color::Black => {
+            on_a >> 9 | on_h >> 7
+        }
     }
-
-    let mut pawn_attacks = [Bitboard::EMPTY; Square::COUNT];
-
-    for sq in Square::iter() {
-        pawn_attacks[sq] = generate_pawn_attack(sq);
-    }
-
-    PAWN_ATTACKS.set(pawn_attacks).ok();        // Already checked if OnceLock was initialised.
 }
 
-fn generate_pawn_attack(square: Square) -> Bitboard {
-    todo!()
+#[inline]
+fn generate_pawn_push(square: Square, color: Color)-> Bitboard {
+    let mask = Bitboard::from(square);
+
+    match color {
+        Color::White => mask << 8,
+        Color::Black => mask >> 8
+    }
 }
 
 /// Initialises the king piece attack map `Bitboard`s.
@@ -144,7 +175,7 @@ mod test {
     fn show_knight_attack_map() {
         fixed::init_knight_attacks();
 
-        let attack_map = fixed::get_knight_attack_map(board::Square::H4);
+        let attack_map = fixed::get_knight_attack_mask(board::Square::H4);
 
         println!();
         test_support::bitboard_pprint(attack_map);
@@ -155,7 +186,7 @@ mod test {
     fn show_king_attack_map() {
         fixed::init_king_attacks();
 
-        let attack_map = fixed::get_king_attack_map(board::Square::D5);
+        let attack_map = fixed::get_king_attack_mask(board::Square::D5);
 
         println!();
         test_support::bitboard_pprint(attack_map);

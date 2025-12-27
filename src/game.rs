@@ -10,54 +10,6 @@ pub struct Position {
     // ep: Option<Square>      // en pesant
 }
 
-impl ops::Index<Color> for [[Bitboard; Piece::COUNT]; Color::COUNT] {
-    type Output = [Bitboard; Piece::COUNT];
-
-    fn index(&self, index: Color) -> &Self::Output {
-        match index {
-            Color::White => &self[0],
-            Color::Black => &self[1]
-        }
-    }
-}
-
-impl ops::IndexMut<Color> for [[Bitboard; Piece::COUNT]; Color::COUNT] {
-    fn index_mut(&mut self, index: Color) -> &mut Self::Output {
-        match index {
-            Color::White => &mut self[0],
-            Color::Black => &mut self[1],
-        }
-    }
-}
-
-impl ops::Index<Piece> for [Bitboard; Piece::COUNT] {
-    type Output = Bitboard;
-
-    fn index(&self, index: Piece) -> &Self::Output {
-        match index {
-            Piece::Pawn => &self[0],
-            Piece::Knight => &self[1],
-            Piece::Bishop => &self[2],
-            Piece::Rook => &self[3],
-            Piece::Queen => &self[4],
-            Piece::King => &self[5]
-        }
-    }
-}
-
-impl ops::IndexMut<Piece> for [Bitboard; Piece::COUNT] {
-    fn index_mut(&mut self, index: Piece) -> &mut Self::Output {
-        match index {
-            Piece::Pawn => &mut self[0],
-            Piece::Knight => &mut self[1],
-            Piece::Bishop => &mut self[2],
-            Piece::Rook => &mut self[3],
-            Piece::Queen => &mut self[4],
-            Piece::King => &mut self[5]
-        }
-    }
-}
-
 impl Position {
     /// Initialise the game state
     pub fn new() -> Position {
