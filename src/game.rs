@@ -1,6 +1,5 @@
 use crate::board::{Bitboard, Square, Piece, Color};
 use strum::EnumCount;
-use std::ops;
 
 
 pub struct Position {
@@ -18,20 +17,20 @@ impl Position {
         // Initialise White Pieces
         let white = &mut position.pieces[Color::White];
 
-        white[Piece::Pawn] |= Bitboard::RANK_2;
-        white[Piece::Rook] |= Bitboard::from(&[Square::A1, Square::H1]);
-        white[Piece::Knight] |= Bitboard::from(&[Square::B1, Square::G1]);
-        white[Piece::Bishop] |= Bitboard::from(&[Square::C1, Square::F1]);
+        white[Piece::Pawn] = Bitboard::RANK_2;
+        white[Piece::Rook] = Bitboard::from(&[Square::A1, Square::H1]);
+        white[Piece::Knight] = Bitboard::from(&[Square::B1, Square::G1]);
+        white[Piece::Bishop] = Bitboard::from(&[Square::C1, Square::F1]);
         white[Piece::Queen].set(Square::D1);
         white[Piece::King].set(Square::E1);
 
         // Initiaise Black pieces 
         let black = &mut position.pieces[Color::Black];
 
-        black[Piece::Pawn] |= Bitboard::RANK_7;
-        black[Piece::Rook] |= Bitboard::from(&[Square::A8, Square::H8]);
-        black[Piece::Knight] |= Bitboard::from(&[Square::B8, Square::G8]);
-        black[Piece::Bishop] |= Bitboard::from(&[Square::C8, Square::F8]);
+        black[Piece::Pawn] = Bitboard::RANK_7;
+        black[Piece::Rook] = Bitboard::from(&[Square::A8, Square::H8]);
+        black[Piece::Knight] = Bitboard::from(&[Square::B8, Square::G8]);
+        black[Piece::Bishop] = Bitboard::from(&[Square::C8, Square::F8]);
         black[Piece::Queen].set(Square::D8);
         black[Piece::King].set(Square::E8);
 

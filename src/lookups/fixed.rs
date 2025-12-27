@@ -172,6 +172,29 @@ mod test {
 
     #[test]
     #[ignore]
+    fn show_pawn_attack_map() {
+        println!();
+        let attack_map = fixed::get_pawn_attack_mask(board::Square::E4, board::Color::White);
+        test_support::bitboard_pprint(attack_map);
+
+        println!();
+        let attack_map = fixed::get_pawn_attack_mask(board::Square::E4, board::Color::Black);
+        test_support::bitboard_pprint(attack_map);
+    }
+
+    #[test]
+    #[ignore]
+    fn show_pawn_push_map() {
+        println!();
+        let push_map = fixed::get_pawn_push_mask(board::Square::E4, board::Color::White);
+        test_support::bitboard_pprint(push_map);
+        println!();
+        let push_map = fixed::get_pawn_push_mask(board::Square::E4, board::Color::Black);
+        test_support::bitboard_pprint(push_map);
+    }
+
+    #[test]
+    #[ignore]
     fn show_knight_attack_map() {
         fixed::init_knight_attacks();
 
