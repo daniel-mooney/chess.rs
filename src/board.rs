@@ -227,20 +227,20 @@ impl ops::Not for Bitboard {
     }
 }
 
-impl ops::Shl<u8> for Bitboard {
+impl ops::Shl<usize> for Bitboard {
     type Output = Self;
 
-    fn shl(self, rhs: u8) -> Self::Output {
-        debug_assert!(rhs < Square::COUNT as u8, "Shifting a bitboard by more than {}", Square::COUNT - 1);
+    fn shl(self, rhs: usize) -> Self::Output {
+        debug_assert!(rhs < Square::COUNT, "Shifting a bitboard by more than {}", Square::COUNT - 1);
         Bitboard(self.0 << rhs)
     }    
 }
 
-impl ops::Shr<u8> for Bitboard {
+impl ops::Shr<usize> for Bitboard {
     type Output = Self;
 
-    fn shr(self, rhs: u8) -> Self::Output {
-        debug_assert!(rhs < Square::COUNT as u8, "Shifting a bitboard by more than {}", Square::COUNT - 1);
+    fn shr(self, rhs: usize) -> Self::Output {
+        debug_assert!(rhs < Square::COUNT, "Shifting a bitboard by more than {}", Square::COUNT - 1);
         Bitboard(self.0 >> rhs)
     }    
 }
@@ -267,15 +267,15 @@ impl<const N: usize> From<&[Square; N]> for Bitboard {
 /// Allows indexing into an array of `Bitboard`s using `Square` Enum variants
 /// if the number of elements in the array equals the number of squares.
 /// This is useful for indexing into attack map tables.
-impl ops::Index<Square> for [Bitboard; Square::COUNT] {
-    type Output = Bitboard;
+impl<T> ops::Index<Square> for [T; Square::COUNT] {
+    type Output = T;
 
     fn index(&self, square: Square) -> &Self::Output {
         &self[square as usize]
     }
 }
 
-impl ops::IndexMut<Square> for [Bitboard; Square::COUNT] {
+impl<T> ops::IndexMut<Square> for [T; Square::COUNT] {
     fn index_mut(&mut self, square: Square) -> &mut Self::Output {
         &mut self[square as usize]
     }
@@ -283,8 +283,8 @@ impl ops::IndexMut<Square> for [Bitboard; Square::COUNT] {
 
 impl Bitboard {
     pub const EMPTY: Bitboard = Bitboard(0);
-    pub const BOARD_HEIGHT: usize = 8;
-    pub const BOARD_WIDTH: usize = 8;
+    pub const HEIGHT: usize = 8;
+    pub const WIDTH: usize = 8;
 
     // FILE Masks
     pub const FILE_A: Bitboard = Bitboard(0x0101010101010101);
@@ -306,6 +306,14 @@ impl Bitboard {
     pub const RANK_8: Bitboard = Bitboard(0xFF00000000000000);
 
     pub const DIAGONALS_MASK: [Bitboard; Square::COUNT] = Bitboard::init_diagonal_masks();
+
+    pub fn new(value: u64) -> Self {
+        Bitboard(value)
+    }
+
+    pub const fn as_u64(self) -> u64 {
+        self.0
+    }
 
     /// Initialise the DIAGONALS_MASK array
     pub const fn init_diagonal_masks() -> [Bitboard; Square::COUNT] {
@@ -336,7 +344,7 @@ impl Bitboard {
         let mut i_file = square.file().saturating_sub(square.rank());
         let mut i_rank = square.rank().saturating_sub(square.file());
 
-        while (i_file < Self::BOARD_HEIGHT) && (i_rank < Self::BOARD_WIDTH) {
+        while (i_file < Self::HEIGHT) && (i_rank < Self::WIDTH) {
             let square_index = i_rank * 8 + i_file;
             let sq_bb = 1u64 << square_index;
             mask |= sq_bb;
@@ -346,10 +354,10 @@ impl Bitboard {
         }
 
         // Fill out top left to bottom right diagonal
-        i_file = min(square.file() + square.rank(), Self::BOARD_HEIGHT - 1);
+        i_file = min(square.file() + square.rank(), Self::HEIGHT - 1);
         i_rank = square.file() + square.rank() - i_file;
 
-        while i_rank < Self::BOARD_WIDTH {
+        while i_rank < Self::WIDTH {
             let square_index = i_rank * 8 + i_file;
             let sq_bb = 1u64 << square_index;
             mask |= sq_bb;
@@ -414,12 +422,12 @@ impl Bitboard {
     /// Clear the bit at `square` in a Bitboard
     #[inline]
     pub fn clear(&mut self, square: Square) {
-        debug_assert!(
-            self.is_set(square),
-            "Logic Error: Tried to clear an already cleared square {:?}.\nCurrent board: {:?}",
-            square,
-            self
-        );
+        // debug_assert!(
+        //     self.is_set(square),
+        //     "Logic Error: Tried to clear an already cleared square {:?}.\nCurrent board: {:?}",
+        //     square,
+        //     self
+        // );
 
         self.0 &= !(1u64 << (square as u8));
     }
@@ -429,6 +437,11 @@ impl Bitboard {
     pub fn move_bit(&mut self, from: Square, to: Square) {
         self.clear(from);
         self.set(to);
+    }
+
+    #[inline]
+    pub fn is_empty(self) -> bool {
+        self.0 == 0
     }
 }
 

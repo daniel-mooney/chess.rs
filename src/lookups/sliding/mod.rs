@@ -8,14 +8,14 @@ pub fn init_sliding_attacks() {
     magic::init_magic_bitboards();
 }
 
-pub fn get_rook_attack(occ: Bitboard, square: Square) -> Bitboard {
-    todo!()
+pub fn get_rook_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
+    magic::get_rook_attack(square, board_cfg)
 }
 
-pub fn get_bishop_attack(occ: Bitboard, square: Square) -> Bitboard {
-    todo!()
+pub fn get_bishop_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
+    magic::get_bishop_attack(square, board_cfg)
 }
- 
-pub fn get_queen_attack(occ: Bitboard, square: Square) -> Bitboard {
-    todo!()
+
+pub fn get_queen_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
+    magic::get_queen_attack(square, board_cfg)
 }

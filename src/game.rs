@@ -37,6 +37,14 @@ impl Position {
         position
     }
 
+    /// Creates an empty position
+    pub fn blank() -> Position {
+        Self {
+            pieces: [[Bitboard::EMPTY; Piece::COUNT]; Color::COUNT],
+            side_to_move: Color::White
+        }
+    }
+
     /// Returns the `Bitboard` defining the location of all occupied squares
     pub fn occ(&self) -> Bitboard {
         self.white() | self.black()
@@ -52,11 +60,21 @@ impl Position {
         self.pieces[Color::Black].iter().copied().fold(Bitboard::EMPTY, |a, b| a | b)
     }
 
-    /// Creates an empty position
-    fn blank() -> Position {
-        Self {
-            pieces: [[Bitboard::EMPTY; Piece::COUNT]; Color::COUNT],
-            side_to_move: Color::White
+    pub fn set_square(
+        &mut self,
+        color: Color,
+        square: Square,
+        piece: Piece
+    ) {
+        self.pieces[color][piece].set(square);
+    }
+
+    pub fn clear_square(&mut self, square: Square) {
+        // Not very efficient but works for now.
+        for color in self.pieces.iter_mut() {
+            for piece in color.iter_mut() {
+                piece.clear(square);
+            }
         }
     }
 }
