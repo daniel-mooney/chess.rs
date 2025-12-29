@@ -1,11 +1,10 @@
-use crate::board::{Bitboard, Square, Piece, Color};
+use crate::board::{Bitboard, Color, Piece, Square};
 use strum::EnumCount;
 
-
 pub struct Position {
-    pieces: [[Bitboard; Piece::COUNT]; Color::COUNT],      // [color][piece]
+    pieces: [[Bitboard; Piece::COUNT]; Color::COUNT], // [color][piece]
     side_to_move: Color,
-    // castling: 
+    // castling:
     // ep: Option<Square>      // en pesant
 }
 
@@ -24,7 +23,7 @@ impl Position {
         white[Piece::Queen].set(Square::D1);
         white[Piece::King].set(Square::E1);
 
-        // Initiaise Black pieces 
+        // Initiaise Black pieces
         let black = &mut position.pieces[Color::Black];
 
         black[Piece::Pawn] = Bitboard::RANK_7;
@@ -41,7 +40,7 @@ impl Position {
     pub fn blank() -> Position {
         Self {
             pieces: [[Bitboard::EMPTY; Piece::COUNT]; Color::COUNT],
-            side_to_move: Color::White
+            side_to_move: Color::White,
         }
     }
 
@@ -52,20 +51,21 @@ impl Position {
 
     /// Returns the `Bitboard` defining the location of all white pieces
     pub fn white(&self) -> Bitboard {
-        self.pieces[Color::White].iter().copied().fold(Bitboard::EMPTY, |a,b| a | b)
+        self.pieces[Color::White]
+            .iter()
+            .copied()
+            .fold(Bitboard::EMPTY, |a, b| a | b)
     }
 
     /// Returns the `Bitboard` defining the location of all black pieces
     pub fn black(&self) -> Bitboard {
-        self.pieces[Color::Black].iter().copied().fold(Bitboard::EMPTY, |a, b| a | b)
+        self.pieces[Color::Black]
+            .iter()
+            .copied()
+            .fold(Bitboard::EMPTY, |a, b| a | b)
     }
 
-    pub fn set_square(
-        &mut self,
-        color: Color,
-        square: Square,
-        piece: Piece
-    ) {
+    pub fn set_square(&mut self, color: Color, square: Square, piece: Piece) {
         self.pieces[color][piece].set(square);
     }
 
@@ -79,10 +79,12 @@ impl Position {
     }
 }
 
-
 #[cfg(test)]
 mod test {
-    use crate::{game::{self, Color}, test_support};
+    use crate::{
+        game::{self, Color},
+        test_support,
+    };
 
     #[test]
     #[ignore]
@@ -90,7 +92,7 @@ mod test {
         println!();
 
         let position = game::Position::new();
-        
+
         for piece in position.pieces[Color::White] {
             println!("{:?}", piece);
             test_support::bitboard_pprint(piece);

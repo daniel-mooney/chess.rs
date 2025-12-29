@@ -1,12 +1,11 @@
 use strum::{EnumCount, IntoEnumIterator};
 
-use crate::board::{Bitboard, Square, Color, Piece};
+use crate::board::{Bitboard, Color, Piece, Square};
 use crate::game::Position;
-
 
 pub fn bitboard_pprint(b: Bitboard) {
     const GREEN: &str = "\x1b[32m";
-    const CYAN: &str  = "\x1b[36m";
+    const CYAN: &str = "\x1b[36m";
     const RESET: &str = "\x1b[0m";
 
     for i in (0..8).rev() {
@@ -33,8 +32,6 @@ pub fn bitboard_pprint(b: Bitboard) {
     }
     println!();
 }
-
-
 
 pub fn position_from_chars(ch_board: [char; Square::COUNT]) -> Position {
     // Reshape the input array such that A1=0, B1=1, ..., H8=63

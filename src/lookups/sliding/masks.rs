@@ -1,13 +1,12 @@
 use crate::board::{Bitboard, Square};
+use log::warn;
 use std::sync::OnceLock;
 use strum::{EnumCount, IntoEnumIterator};
-use log::warn;
 
 // An occupancy map mask is used to create magic bitboards and differs from a rank, file or diagonal masks,
 // not including the last square along a file, rank or diagonal in the occupancy mask and the square itself.
 static ROOK_OCCUPANCY_MASKS: OnceLock<[Bitboard; Square::COUNT]> = OnceLock::new();
 static BISHOP_OCCUPANCY_MASKS: OnceLock<[Bitboard; Square::COUNT]> = OnceLock::new();
-
 
 // ====================================== Public API ====================================== //
 
@@ -15,19 +14,23 @@ static BISHOP_OCCUPANCY_MASKS: OnceLock<[Bitboard; Square::COUNT]> = OnceLock::n
 pub(super) fn init_sliding_occupancy_masks() {
     init_rook_occupancy_masks();
     init_bishop_occupancy_masks();
-}   
+}
 
 /// Returns the rook occupancy mask for a given square.
 #[inline]
 pub(super) fn get_rook_occupancy_mask(square: Square) -> Bitboard {
-    let occupancy_masks = ROOK_OCCUPANCY_MASKS.get().expect("Rook occupancy masks not initialised");
+    let occupancy_masks = ROOK_OCCUPANCY_MASKS
+        .get()
+        .expect("Rook occupancy masks not initialised");
     occupancy_masks[square]
 }
 
 /// Returns the bishop occupancy mask for a given square.
 #[inline]
 pub(super) fn get_bishop_occupancy_mask(square: Square) -> Bitboard {
-    let occupancy_masks = BISHOP_OCCUPANCY_MASKS.get().expect("Bishop occupancy masks not initialised");
+    let occupancy_masks = BISHOP_OCCUPANCY_MASKS
+        .get()
+        .expect("Bishop occupancy masks not initialised");
     occupancy_masks[square]
 }
 
@@ -79,7 +82,6 @@ fn generate_rook_occupancy_map(square: Square) -> Bitboard {
     occupancy_mask
 }
 
-
 /// Initialise the bishop occupancy map masks.
 /// A bishop occupancy map is the diagonal mask for a provided square, but with the end points removed.
 fn init_bishop_occupancy_masks() {
@@ -111,18 +113,17 @@ fn generate_bishop_occupancy_map(square: Square) -> Bitboard {
     occupancy_mask
 }
 
-
 #[cfg(test)]
 mod test {
-    use crate::{board, test_support};
     use crate::lookups::sliding::masks as sliding_masks;
+    use crate::{board, test_support};
 
     #[test]
     #[ignore]
     fn show_rook_occupancy_mask() {
         println!();
         sliding_masks::init_rook_occupancy_masks();
-        
+
         let square = board::Square::A4;
         let occupancy_mask = sliding_masks::get_rook_occupancy_mask(square);
 

@@ -1,10 +1,10 @@
 #![allow(unused_parens)]
 
-use crate::board::{Bitboard, Square, Color};
+use crate::board::{Bitboard, Color, Square};
 
+use log::warn;
 use std::sync::OnceLock;
 use strum::{EnumCount, IntoEnumIterator};
-use log::warn;
 
 static KING_ATTACKS: OnceLock<[Bitboard; Square::COUNT]> = OnceLock::new();
 static KNIGHT_ATTACKS: OnceLock<[Bitboard; Square::COUNT]> = OnceLock::new();
@@ -22,27 +22,29 @@ pub fn init_fixed_attacks() {
 /// Panics if `init_pawn_attacks()` has not been called before this function is first called.
 #[inline]
 pub fn get_pawn_attack_mask(square: Square, color: Color) -> Bitboard {
-    generate_pawn_attack(square, color)     // Quicker to calculate bitboard than have a lookup
+    generate_pawn_attack(square, color) // Quicker to calculate bitboard than have a lookup
 }
 
 /// Returns a `Bitboard` corresponding to a pawn's push mask on a given `square` and `color`.
 #[inline]
 pub fn get_pawn_push_mask(square: Square, color: Color) -> Bitboard {
-    generate_pawn_push(square, color)       // Quicker to calculate bitboard than have a lookup
+    generate_pawn_push(square, color) // Quicker to calculate bitboard than have a lookup
 }
 
 /// Returns a `Bitboard` corresponding to a knight's attack map on a given `square`.
-/// 
+///
 /// # Panics
 /// Panics if `init_knight_attacks()` has not been called before this function is first called.
 #[inline]
 pub fn get_knight_attack_mask(square: Square) -> Bitboard {
-    let attacks = KNIGHT_ATTACKS.get().expect("Knight attacks not initialised");
+    let attacks = KNIGHT_ATTACKS
+        .get()
+        .expect("Knight attacks not initialised");
     attacks[square]
 }
 
 /// Returns a `Bitboard` corresponding to a king's attack map on a given `square`.
-/// 
+///
 /// # Panics
 /// Panics if `init_king_attacks()` has not been called before this function is first called.
 #[inline]
@@ -76,22 +78,18 @@ fn generate_pawn_attack(square: Square, color: Color) -> Bitboard {
     let on_h = sq_bb & !Bitboard::FILE_H;
 
     match color {
-        Color::White => {
-            on_a << 7 | on_h << 9
-        },
-        Color::Black => {
-            on_a >> 9 | on_h >> 7
-        }
+        Color::White => on_a << 7 | on_h << 9,
+        Color::Black => on_a >> 9 | on_h >> 7,
     }
 }
 
 #[inline]
-fn generate_pawn_push(square: Square, color: Color)-> Bitboard {
+fn generate_pawn_push(square: Square, color: Color) -> Bitboard {
     let mask = Bitboard::from(square);
 
     match color {
         Color::White => mask << 8,
-        Color::Black => mask >> 8
+        Color::Black => mask >> 8,
     }
 }
 
@@ -108,7 +106,7 @@ fn init_king_attacks() {
         king_attacks[sq] = generate_king_attack(sq);
     }
 
-    KING_ATTACKS.set(king_attacks).ok();        // Already checked if OnceLock was initialised.
+    KING_ATTACKS.set(king_attacks).ok(); // Already checked if OnceLock was initialised.
 }
 
 /// Generates the attack squares for a king at a given `square`.
@@ -123,7 +121,8 @@ fn generate_king_attack(square: Square) -> Bitboard {
         (sq_bb << 8) | (sq_bb >> 8) |       // North, South
         (right << 1) | (left >> 1) |        // East, West
         (right << 9) | (left << 7) |        // NE, NW
-        (right >> 7) | (left >> 9)          // SE, SW
+        (right >> 7) | (left >> 9)
+        // SE, SW
     );
 
     attack_mask
@@ -141,7 +140,7 @@ fn init_knight_attacks() {
         knight_attacks[sq] = generate_knight_attack(sq);
     }
 
-    KNIGHT_ATTACKS.set(knight_attacks).ok();    // Already checked if OnceLock is initialised
+    KNIGHT_ATTACKS.set(knight_attacks).ok(); // Already checked if OnceLock is initialised
 }
 
 /// Generates the attack squares for a knight at a given `square`.
@@ -159,12 +158,12 @@ fn generate_knight_attack(square: Square) -> Bitboard {
         (left << 15) | (right << 17) |      // NNW, NNE
         (l_left << 6) | (r_right << 10) |   // NWW, NEE
         (l_left >> 10) | (r_right >> 6) |   // SWW, SEE
-        (left >> 17) | (right >> 15)        // SSW, SSE
+        (left >> 17) | (right >> 15)
+        // SSW, SSE
     );
 
     attack_mask
 }
-
 
 #[cfg(test)]
 mod test {

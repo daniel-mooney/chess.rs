@@ -1,20 +1,28 @@
 use std::ops;
-use strum_macros::{Display, EnumCount, EnumIter, EnumString};
 use strum::EnumCount;
-
+use strum_macros::{Display, EnumCount, EnumIter, EnumString};
 
 #[derive(Clone, Copy, PartialEq, Eq, EnumCount)]
-pub enum Piece { Pawn, Knight, Bishop, Rook, Queen, King }
-
+pub enum Piece {
+    Pawn,
+    Knight,
+    Bishop,
+    Rook,
+    Queen,
+    King,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, EnumCount, EnumIter)]
-pub enum Color { White, Black }
+pub enum Color {
+    White,
+    Black,
+}
 
 impl Color {
     pub fn opposite(self) -> Self {
         match self {
             Self::White => Self::Black,
-            Self::Black => Self::White
+            Self::Black => Self::White,
         }
     }
 }
@@ -25,7 +33,7 @@ impl<const N: usize> ops::Index<Color> for [[Bitboard; N]; Color::COUNT] {
     fn index(&self, index: Color) -> &Self::Output {
         match index {
             Color::White => &self[0],
-            Color::Black => &self[1]
+            Color::Black => &self[1],
         }
     }
 }
@@ -49,7 +57,7 @@ impl ops::Index<Piece> for [Bitboard; Piece::COUNT] {
             Piece::Bishop => &self[2],
             Piece::Rook => &self[3],
             Piece::Queen => &self[4],
-            Piece::King => &self[5]
+            Piece::King => &self[5],
         }
     }
 }
@@ -62,14 +70,14 @@ impl ops::IndexMut<Piece> for [Bitboard; Piece::COUNT] {
             Piece::Bishop => &mut self[2],
             Piece::Rook => &mut self[3],
             Piece::Queen => &mut self[4],
-            Piece::King => &mut self[5]
+            Piece::King => &mut self[5],
         }
     }
 }
 
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, EnumIter, EnumString, Display, EnumCount)]
 #[repr(u8)]
+#[rustfmt::skip]
 pub enum Square {
     A1 = 0, B1, C1, D1, E1, F1, G1, H1,
     A2, B2, C2, D2, E2, F2, G2, H2,
@@ -83,7 +91,7 @@ pub enum Square {
 
 impl Square {
     /// Get the file (0-7) of the square
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use engine::board::Square;
@@ -92,11 +100,11 @@ impl Square {
     /// ```
     #[inline]
     pub const fn file(self) -> usize {
-        (self as usize) & 0b000111        // Same as modulo by 2^3 = 8
+        (self as usize) & 0b000111 // Same as modulo by 2^3 = 8
     }
 
     /// Get the rank (0-7) of the square
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use engine::board::Square;
@@ -105,11 +113,11 @@ impl Square {
     /// ```
     #[inline]
     pub const fn rank(self) -> usize {
-        (self as usize) >> 3       // Same as floor dividing by 2^3
+        (self as usize) >> 3 // Same as floor dividing by 2^3
     }
 
     /// Get the index (0-63) of the square
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use engine::board::Square;
@@ -123,10 +131,10 @@ impl Square {
 
     /// Creates a `Square` from its corresponding index (0-63).
     /// Indexing starts at `A1` (idx = 0), moving row-wise, ending at `H8` (idx = 63).
-    /// 
+    ///
     /// # Safety
     /// Caller MUST guarantee `0 <= index < 64`
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use engine::board::Square;
@@ -139,7 +147,7 @@ impl Square {
     }
 
     /// Reflects a square about a horizontal axis splitting the board in two.
-    /// 
+    ///
     /// # Examples
     /// ```
     /// # use engine::board::Square;
@@ -147,7 +155,7 @@ impl Square {
     /// assert_eq!(sq.flip(), Square::C7);
     /// ```
     pub fn flip(self) -> Self {
-        let reflected_index = self.index() ^ 0b111000;  // Flip rank bits
+        let reflected_index = self.index() ^ 0b111000; // Flip rank bits
 
         // Safe since reflected_index is guaranteed to be in 0..63
         unsafe { Square::from_index_unchecked(reflected_index as u8) }
@@ -159,18 +167,18 @@ impl TryFrom<u8> for Square {
 
     fn try_from(value: u8) -> Result<Self, Self::Error> {
         if value < Square::COUNT as u8 {
-            Ok(unsafe {
-                Square::from_index_unchecked(value)
-            })
+            Ok(unsafe { Square::from_index_unchecked(value) })
         } else {
-            Err(format!("Square index out of bounds (must be 0-{})", Square::COUNT - 1))
+            Err(format!(
+                "Square index out of bounds (must be 0-{})",
+                Square::COUNT - 1
+            ))
         }
     }
 }
 
-
 /// A `Bitboard` is a binary representation of a chess board.
-/// Each bit represents a single square. 
+/// Each bit represents a single square.
 /// A bit is set to 1 if it is occupied and 0 if not.
 /// 0 and 1 can be also used to represent other things in a `Bitboard`.
 #[repr(transparent)]
@@ -191,7 +199,7 @@ impl ops::BitAndAssign for Bitboard {
     }
 }
 
-impl ops::BitOr for Bitboard{
+impl ops::BitOr for Bitboard {
     type Output = Self;
 
     fn bitor(self, rhs: Self) -> Self::Output {
@@ -231,18 +239,26 @@ impl ops::Shl<usize> for Bitboard {
     type Output = Self;
 
     fn shl(self, rhs: usize) -> Self::Output {
-        debug_assert!(rhs < Square::COUNT, "Shifting a bitboard by more than {}", Square::COUNT - 1);
+        debug_assert!(
+            rhs < Square::COUNT,
+            "Shifting a bitboard by more than {}",
+            Square::COUNT - 1
+        );
         Bitboard(self.0 << rhs)
-    }    
+    }
 }
 
 impl ops::Shr<usize> for Bitboard {
     type Output = Self;
 
     fn shr(self, rhs: usize) -> Self::Output {
-        debug_assert!(rhs < Square::COUNT, "Shifting a bitboard by more than {}", Square::COUNT - 1);
+        debug_assert!(
+            rhs < Square::COUNT,
+            "Shifting a bitboard by more than {}",
+            Square::COUNT - 1
+        );
         Bitboard(self.0 >> rhs)
-    }    
+    }
 }
 
 impl From<Square> for Bitboard {
@@ -321,7 +337,7 @@ impl Bitboard {
 
         let mut i = 0;
         while i < Square::COUNT {
-            let sq = unsafe{ Square::from_index_unchecked(i as u8) };
+            let sq = unsafe { Square::from_index_unchecked(i as u8) };
             diagonal_masks[i] = Self::generate_diagonal_masks(sq);
 
             i += 1;
@@ -333,14 +349,14 @@ impl Bitboard {
     /// Generates a mask for both diagonals going through a given `square`
     const fn generate_diagonal_masks(square: Square) -> Bitboard {
         // Cannot use actual Bitboard to iteratively build mask since bitwise operations are const fn.
-        let mut mask = 0u64;        
+        let mut mask = 0u64;
 
         // cmp::min does not work in this const context. Need to define custom min that does work.
         const fn min(a: usize, b: usize) -> usize {
             if a < b { a } else { b }
         }
 
-        // Fill out bottom left to top right diagonal. 
+        // Fill out bottom left to top right diagonal.
         let mut i_file = square.file().saturating_sub(square.rank());
         let mut i_rank = square.rank().saturating_sub(square.file());
 
@@ -361,7 +377,7 @@ impl Bitboard {
             let square_index = i_rank * 8 + i_file;
             let sq_bb = 1u64 << square_index;
             mask |= sq_bb;
-            
+
             // i_file is unsigned. Cannot check i_file >= 0 in loop condition.
             if i_file == 0 {
                 break;
@@ -377,8 +393,14 @@ impl Bitboard {
     /// Get the file mask for the given file index (0-7)
     pub fn get_file_mask(square: Square) -> Bitboard {
         static FILES: [Bitboard; 8] = [
-            Bitboard::FILE_A, Bitboard::FILE_B, Bitboard::FILE_C, Bitboard::FILE_D,
-            Bitboard::FILE_E, Bitboard::FILE_F, Bitboard::FILE_G, Bitboard::FILE_H
+            Bitboard::FILE_A,
+            Bitboard::FILE_B,
+            Bitboard::FILE_C,
+            Bitboard::FILE_D,
+            Bitboard::FILE_E,
+            Bitboard::FILE_F,
+            Bitboard::FILE_G,
+            Bitboard::FILE_H,
         ];
 
         FILES[square.file()]
@@ -387,8 +409,14 @@ impl Bitboard {
     /// Get the rank mask for the given rank index (0-7)
     pub fn get_rank_mask(square: Square) -> Bitboard {
         static RANKS: [Bitboard; 8] = [
-            Bitboard::RANK_1, Bitboard::RANK_2, Bitboard::RANK_3, Bitboard::RANK_4,
-            Bitboard::RANK_5, Bitboard::RANK_6, Bitboard::RANK_7, Bitboard::RANK_8
+            Bitboard::RANK_1,
+            Bitboard::RANK_2,
+            Bitboard::RANK_3,
+            Bitboard::RANK_4,
+            Bitboard::RANK_5,
+            Bitboard::RANK_6,
+            Bitboard::RANK_7,
+            Bitboard::RANK_8,
         ];
 
         RANKS[square.rank()]
@@ -444,7 +472,6 @@ impl Bitboard {
         self.0 == 0
     }
 }
-
 
 #[cfg(test)]
 mod test {

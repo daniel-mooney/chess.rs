@@ -23,12 +23,12 @@ pub fn get_bishop_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
 
 /// Gets the attack map for a queen at `square` given the current board configuration `board_cfg`
 pub fn get_queen_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
-    let queen_occ_mask = masks::get_rook_occupancy_mask(square) | masks::get_bishop_occupancy_mask(square);
+    let queen_occ_mask =
+        masks::get_rook_occupancy_mask(square) | masks::get_bishop_occupancy_mask(square);
     let occ = board_cfg & queen_occ_mask;
 
     magic::get_queen_attack(square, occ)
 }
-
 
 #[cfg(test)]
 mod test {
@@ -54,15 +54,13 @@ mod test {
 
         let attack_mask_h8 = get_rook_attack(Square::H8, position.occ());
         let mut expect_h8 = Bitboard::FILE_H | Bitboard::RANK_8;
-        expect_h8 .clear(Square::H8);
+        expect_h8.clear(Square::H8);
         assert_eq!(attack_mask_h8, expect_h8);
 
         let attack_mask_e8 = get_rook_attack(Square::E8, position.occ());
         let mut expect_e8 = Bitboard::FILE_E | Bitboard::RANK_8;
         expect_e8.clear(Square::E8);
         assert_eq!(attack_mask_e8, expect_e8);
-
-
     }
 
     #[test]
@@ -72,6 +70,7 @@ mod test {
         masks::init_sliding_occupancy_masks();
         init_sliding_attacks();
 
+        #[rustfmt::skip]
         let board = [
             'r', '_', 'b', '_', 'k', '_', '_', '_',
             '_', '_', '_', '_', '_', '_', '_', '_',
