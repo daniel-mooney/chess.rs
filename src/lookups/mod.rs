@@ -14,7 +14,7 @@ pub use sliding::{
 };
 
 
-/// Initialises the 
+/// Initialises the attack map tables for all piece types
 pub fn init_attack_maps() {
     fixed::init_fixed_attacks();
     sliding::init_sliding_attacks();

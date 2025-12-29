@@ -3,19 +3,99 @@ mod masks;
 
 use crate::board::{Bitboard, Square};
 
+/// Initialises all sliding piece attack maps
 pub fn init_sliding_attacks() {
     masks::init_sliding_occupancy_masks();
     magic::init_magic_bitboards();
 }
 
+/// Gets the attack map for a rook at `square` given the current board configuration `board_cfg`
 pub fn get_rook_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
-    magic::get_rook_attack(square, board_cfg)
+    let occ = board_cfg & masks::get_rook_occupancy_mask(square);
+    magic::get_rook_attack(square, occ)
 }
 
+/// Gets the attack map for a bishop at `square` given the current board configuration `board_cfg`
 pub fn get_bishop_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
-    magic::get_bishop_attack(square, board_cfg)
+    let occ = board_cfg & masks::get_bishop_occupancy_mask(square);
+    magic::get_bishop_attack(square, occ)
 }
 
+/// Gets the attack map for a queen at `square` given the current board configuration `board_cfg`
 pub fn get_queen_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
-    magic::get_queen_attack(square, board_cfg)
+    let queen_occ_mask = masks::get_rook_occupancy_mask(square) | masks::get_bishop_occupancy_mask(square);
+    let occ = board_cfg & queen_occ_mask;
+
+    magic::get_queen_attack(square, occ)
+}
+
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use crate::{game::Position, test_support};
+
+    #[test]
+    fn basic_rook_attack_map_1() {
+        masks::init_sliding_occupancy_masks();
+        init_sliding_attacks();
+
+        let position = Position::blank();
+
+        let attack_mask_a1 = get_rook_attack(Square::A1, position.occ());
+        let mut expect_a1 = Bitboard::FILE_A | Bitboard::RANK_1;
+        expect_a1.clear(Square::A1);
+        assert_eq!(attack_mask_a1, expect_a1);
+
+        let attack_mask_d4 = get_rook_attack(Square::D4, position.occ());
+        let mut expect_d4 = Bitboard::FILE_D | Bitboard::RANK_4;
+        expect_d4.clear(Square::D4);
+        assert_eq!(attack_mask_d4, expect_d4);
+
+        let attack_mask_h8 = get_rook_attack(Square::H8, position.occ());
+        let mut expect_h8 = Bitboard::FILE_H | Bitboard::RANK_8;
+        expect_h8 .clear(Square::H8);
+        assert_eq!(attack_mask_h8, expect_h8);
+
+        let attack_mask_e8 = get_rook_attack(Square::E8, position.occ());
+        let mut expect_e8 = Bitboard::FILE_E | Bitboard::RANK_8;
+        expect_e8.clear(Square::E8);
+        assert_eq!(attack_mask_e8, expect_e8);
+
+
+    }
+
+    #[test]
+    #[ignore]
+    fn basic_rook_attack_map_2() {
+        println!();
+        masks::init_sliding_occupancy_masks();
+        init_sliding_attacks();
+
+        let board = [
+            'r', '_', 'b', '_', 'k', '_', '_', '_',
+            '_', '_', '_', '_', '_', '_', '_', '_',
+            '_', '_', '_', '_', '_', '_', '_', 'q',
+            '_', '_', '_', 'Q', '_', '_', '_', '_',
+            '_', 'P', '_', '_', '_', '_', '_', '_',
+            'P', '_', 'P', '_', '_', '_', '_', '_',
+            '_', 'B', '_', '_', 'P', 'P', '_', '_',
+            '_', '_', '_', '_', 'K', '_', '_', 'R',
+        ];
+
+        let position = test_support::position_from_chars(board);
+        let attack_mask_h1 = get_rook_attack(Square::H1, position.occ());
+        let attack_mask_e4 = get_rook_attack(Square::E4, position.occ());
+        let attack_mask_d8 = get_rook_attack(Square::D8, position.occ());
+
+        test_support::bitboard_pprint(position.occ());
+        println!("H1 Rook Attack Mask:");
+        test_support::bitboard_pprint(attack_mask_h1);
+        println!();
+        println!("E4 Rook Attack Mask:");
+        test_support::bitboard_pprint(attack_mask_e4);
+        println!();
+        println!("D8 Rook Attack Mask:");
+        test_support::bitboard_pprint(attack_mask_d8);
+    }
 }

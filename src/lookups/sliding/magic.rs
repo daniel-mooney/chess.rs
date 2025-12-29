@@ -52,6 +52,7 @@ static ROOK_ATTACKS: OnceLock<[Box<[Bitboard]>; Square::COUNT]> = OnceLock::new(
 static BISHOP_ATTACKS: OnceLock<[Box<[Bitboard]>; Square::COUNT]> = OnceLock::new();
 
 
+/// Initialises all magic bitboards for sliding pieces
 pub(super) fn init_magic_bitboards() {
     init_rook_magics();
     init_rook_attacks();
@@ -60,11 +61,15 @@ pub(super) fn init_magic_bitboards() {
     init_bishop_attacks();
 }
 
-pub fn get_rook_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
+/// Gets the attack map for a rook at `square` given a relevant occupancy map.
+/// 
+/// A relevant occupancy map is one which only includes occupiable squares for the rook
+/// 
+/// # Panics
+/// Panics if [`ROOK_MAGICS`] or [`ROOK_ATTACKS`] have not been initialised.
+pub(super) fn get_rook_attack(square: Square, occ: Bitboard) -> Bitboard {
     let rook_magics = ROOK_MAGICS.get().expect("Rook magics not initialised");
     let rook_attacks = ROOK_ATTACKS.get().expect("Rook attacks not initialised");
-
-    let occ = board_cfg & masks::get_rook_occupancy_mask(square);   // Mask to relevant occupancies
 
     let magic = rook_magics[square];
     let magic_idx = magic.hash(occ);
@@ -72,11 +77,15 @@ pub fn get_rook_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
     rook_attacks[square][magic_idx]
 }
 
-pub fn get_bishop_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
+/// Gets the attack map for a bishop at `square` given a relevant occupancy map.
+/// 
+/// A relevant occupancy map is one which only includes occupiable squares for the bishop
+/// 
+/// # Panics
+/// Panics if [`BISHOP_MAGICS`] or [`BISHOP_ATTACKS`] have not been initialised.
+pub(super) fn get_bishop_attack(square: Square, occ: Bitboard) -> Bitboard {
     let bishop_magics = BISHOP_MAGICS.get().expect("Bishop magics not initialised");
     let bishop_attacks = BISHOP_ATTACKS.get().expect("Bishop attacks not initialised");
-
-    let occ = board_cfg & masks::get_bishop_occupancy_mask(square);   // Mask to relevant occupancies
 
     let magic = bishop_magics[square];
     let magic_idx = magic.hash(occ);
@@ -84,8 +93,14 @@ pub fn get_bishop_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
     bishop_attacks[square][magic_idx]
 }
 
-pub fn get_queen_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
-    get_rook_attack(square, board_cfg) | get_bishop_attack(square, board_cfg)
+/// Gets the attack map for a queen at `square` given a relevant occupancy map.
+/// 
+/// A relevant occupancy map is one which only includes occupiable squares for the queen
+/// 
+/// # Panics
+/// Panics if [`ROOK_MAGICS`], [`ROOK_ATTACKS`], [`BISHOP_MAGICS`] or [`BISHOP_ATTACKS`] have not been initialised.
+pub(super) fn get_queen_attack(square: Square, occ: Bitboard) -> Bitboard {
+    get_rook_attack(square, occ) | get_bishop_attack(square, occ)
 }
 
 /// Initialises the magic number for each piece type at each square
@@ -105,6 +120,7 @@ fn init_bishop_magics() {
     BISHOP_MAGICS.set(bishop_magics).ok();
 }
 
+/// Initialises the magic number for each piece type at each square
 fn init_rook_magics() {
     if ROOK_MAGICS.get().is_some() {
         warn!("Rook magics are already initialised.");
@@ -121,6 +137,9 @@ fn init_rook_magics() {
 }
 
 /// Initialises the attack maps indexed by a magic number
+/// 
+/// # Panics
+/// Panics if [`ROOK_MAGICS`] have not been initialised.
 fn init_rook_attacks() {
     if ROOK_ATTACKS.get().is_some() {
         warn!("Rook attacks is already initialised.");
@@ -143,6 +162,10 @@ fn init_rook_attacks() {
     ROOK_ATTACKS.set(rook_attacks).ok();
 }
 
+/// Initialises the attack maps indexed by a magic number
+/// 
+/// # Panics
+/// Panics if [`BISHOP_MAGICS`] have not been initialised.
 fn init_bishop_attacks() {
     if BISHOP_ATTACKS.get().is_some() {
         warn!("Bishop attacks is already initialised.");
@@ -332,75 +355,4 @@ fn find_magic(square: Square, hash_bits: usize, piece: Piece) -> Option<Magic> {
 
     warn!("***Magic search failed***");
     return None;
-}
-
-
-#[cfg(test)]
-mod test {
-    use super::*;
-    use crate::{game::Position, test_support};
-
-    #[test]
-    fn basic_rook_attack_map_1() {
-        masks::init_sliding_occupancy_masks();
-        init_magic_bitboards();
-
-        let position = Position::blank();
-
-        let attack_mask_a1 = get_rook_attack(Square::A1, position.occ());
-        let mut expect_a1 = Bitboard::FILE_A | Bitboard::RANK_1;
-        expect_a1.clear(Square::A1);
-        assert_eq!(attack_mask_a1, expect_a1);
-
-        let attack_mask_d4 = get_rook_attack(Square::D4, position.occ());
-        let mut expect_d4 = Bitboard::FILE_D | Bitboard::RANK_4;
-        expect_d4.clear(Square::D4);
-        assert_eq!(attack_mask_d4, expect_d4);
-
-        let attack_mask_h8 = get_rook_attack(Square::H8, position.occ());
-        let mut expect_h8 = Bitboard::FILE_H | Bitboard::RANK_8;
-        expect_h8 .clear(Square::H8);
-        assert_eq!(attack_mask_h8, expect_h8);
-
-        let attack_mask_e8 = get_rook_attack(Square::E8, position.occ());
-        let mut expect_e8 = Bitboard::FILE_E | Bitboard::RANK_8;
-        expect_e8.clear(Square::E8);
-        assert_eq!(attack_mask_e8, expect_e8);
-
-
-    }
-
-    #[test]
-    #[ignore]
-    fn basic_rook_attack_map_2() {
-        println!();
-        masks::init_sliding_occupancy_masks();
-        init_magic_bitboards();
-
-        let board = [
-            'r', '_', 'b', '_', 'k', '_', '_', '_',
-            '_', '_', '_', '_', '_', '_', '_', '_',
-            '_', '_', '_', '_', '_', '_', '_', 'q',
-            '_', '_', '_', 'Q', '_', '_', '_', '_',
-            '_', 'P', '_', '_', '_', '_', '_', '_',
-            'P', '_', 'P', '_', '_', '_', '_', '_',
-            '_', 'B', '_', '_', 'P', 'P', '_', '_',
-            '_', '_', '_', '_', 'K', '_', '_', 'R',
-        ];
-
-        let position = test_support::position_from_chars(board);
-        let attack_mask_h1 = get_rook_attack(Square::H1, position.occ());
-        let attack_mask_e4 = get_rook_attack(Square::E4, position.occ());
-        let attack_mask_d8 = get_rook_attack(Square::D8, position.occ());
-
-        test_support::bitboard_pprint(position.occ());
-        println!("H1 Rook Attack Mask:");
-        test_support::bitboard_pprint(attack_mask_h1);
-        println!();
-        println!("E4 Rook Attack Mask:");
-        test_support::bitboard_pprint(attack_mask_e4);
-        println!();
-        println!("D8 Rook Attack Mask:");
-        test_support::bitboard_pprint(attack_mask_d8);
-    }
 }
