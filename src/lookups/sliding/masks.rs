@@ -51,6 +51,7 @@ fn init_rook_occupancy_masks() {
     ROOK_OCCUPANCY_MASKS.set(rook_occupancy_masks).ok();
 }
 
+/// Generates the rook occupancy map for a given square.
 fn generate_rook_occupancy_map(square: Square) -> Bitboard {
     let rank_mask = Bitboard::get_rank_mask(square);
     let file_mask = Bitboard::get_file_mask(square);
@@ -96,6 +97,7 @@ fn init_bishop_occupancy_masks() {
     BISHOP_OCCUPANCY_MASKS.set(bishop_occupancy_masks).ok();
 }
 
+/// Generates the bishop occupancy map for a given square.
 fn generate_bishop_occupancy_map(square: Square) -> Bitboard {
     let mut occupancy_mask = Bitboard::get_diagonal_mask(square);
     occupancy_mask.clear(square);

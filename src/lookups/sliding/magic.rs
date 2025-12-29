@@ -52,6 +52,8 @@ static ROOK_ATTACKS: OnceLock<[Box<[Bitboard]>; Square::COUNT]> = OnceLock::new(
 static BISHOP_ATTACKS: OnceLock<[Box<[Bitboard]>; Square::COUNT]> = OnceLock::new();
 
 
+// ====================================== Public API ====================================== //
+
 /// Initialises all magic bitboards for sliding pieces
 pub(super) fn init_magic_bitboards() {
     init_rook_magics();
@@ -102,6 +104,8 @@ pub(super) fn get_bishop_attack(square: Square, occ: Bitboard) -> Bitboard {
 pub(super) fn get_queen_attack(square: Square, occ: Bitboard) -> Bitboard {
     get_rook_attack(square, occ) | get_bishop_attack(square, occ)
 }
+
+// ===================================== Private Helpers ====================================== //
 
 /// Initialises the magic number for each piece type at each square
 fn init_bishop_magics() {
@@ -288,6 +292,8 @@ fn random_few_bits() -> u64 {
     rng.random::<u64>() & rng.random::<u64>() & rng.random::<u64>()
 }
 
+/// Finds a magic number for a given `square` and `piece` type which can hash
+/// occupancy maps of size `hash_bits` without collisions.
 fn find_magic(square: Square, hash_bits: usize, piece: Piece) -> Option<Magic> {
     if hash_bits > 12 {
         panic!("hash_bits amount can not be greater than 12.")
