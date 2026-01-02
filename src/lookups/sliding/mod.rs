@@ -71,18 +71,9 @@ mod test {
         init_sliding_attacks();
 
         #[rustfmt::skip]
-        let board = [
-            'r', '_', 'b', '_', 'k', '_', '_', '_',
-            '_', '_', '_', '_', '_', '_', '_', '_',
-            '_', '_', '_', '_', '_', '_', '_', 'q',
-            '_', '_', '_', 'Q', '_', '_', '_', '_',
-            '_', 'P', '_', '_', '_', '_', '_', '_',
-            'P', '_', 'P', '_', '_', '_', '_', '_',
-            '_', 'B', '_', '_', 'P', 'P', '_', '_',
-            '_', '_', '_', '_', 'K', '_', '_', 'R',
-        ];
+        let fen = "r1b1k3/8/7q/3Q4/1P6/P1P5/1B2PP2/4K2R w - - 0 1";
 
-        let position = test_support::position_from_chars(board);
+        let position = Position::from_fen(fen).expect("Invalid FEN string");
         let attack_mask_h1 = get_rook_attack(Square::H1, position.occupied());
         let attack_mask_e4 = get_rook_attack(Square::E4, position.occupied());
         let attack_mask_d8 = get_rook_attack(Square::D8, position.occupied());
