@@ -1,4 +1,4 @@
-use crate::board::{Bitboard, Square};
+use crate::primitives::{Bitboard, Square};
 use log::warn;
 use std::sync::OnceLock;
 use strum::{EnumCount, IntoEnumIterator};
@@ -116,7 +116,7 @@ fn generate_bishop_occupancy_map(square: Square) -> Bitboard {
 #[cfg(test)]
 mod test {
     use crate::lookups::sliding::masks as sliding_masks;
-    use crate::{board, test_support};
+    use crate::{primitives, test_support};
 
     #[test]
     #[ignore]
@@ -124,7 +124,7 @@ mod test {
         println!();
         sliding_masks::init_rook_occupancy_masks();
 
-        let square = board::Square::A4;
+        let square = primitives::Square::A4;
         let occupancy_mask = sliding_masks::get_rook_occupancy_mask(square);
 
         test_support::bitboard_pprint(occupancy_mask);
@@ -136,7 +136,7 @@ mod test {
         println!();
         sliding_masks::init_bishop_occupancy_masks();
 
-        let square = board::Square::H8;
+        let square = primitives::Square::H8;
         let occupancy_mask = sliding_masks::get_bishop_occupancy_mask(square);
 
         test_support::bitboard_pprint(occupancy_mask);

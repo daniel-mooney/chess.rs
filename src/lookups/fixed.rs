@@ -1,6 +1,6 @@
 #![allow(unused_parens)]
 
-use crate::board::{Bitboard, Color, Square};
+use crate::primitives::{Bitboard, Color, Square};
 
 use log::warn;
 use std::sync::OnceLock;
@@ -167,17 +167,17 @@ fn generate_knight_attack(square: Square) -> Bitboard {
 
 #[cfg(test)]
 mod test {
-    use crate::{board, lookups::fixed, test_support};
+    use crate::{primitives, lookups::fixed, test_support};
 
     #[test]
     #[ignore]
     fn show_pawn_attack_map() {
         println!();
-        let attack_map = fixed::get_pawn_attack_mask(board::Square::E4, board::Color::White);
+        let attack_map = fixed::get_pawn_attack_mask(primitives::Square::E4, primitives::Color::White);
         test_support::bitboard_pprint(attack_map);
 
         println!();
-        let attack_map = fixed::get_pawn_attack_mask(board::Square::E4, board::Color::Black);
+        let attack_map = fixed::get_pawn_attack_mask(primitives::Square::E4, primitives::Color::Black);
         test_support::bitboard_pprint(attack_map);
     }
 
@@ -185,10 +185,10 @@ mod test {
     #[ignore]
     fn show_pawn_push_map() {
         println!();
-        let push_map = fixed::get_pawn_push_mask(board::Square::E4, board::Color::White);
+        let push_map = fixed::get_pawn_push_mask(primitives::Square::E4, primitives::Color::White);
         test_support::bitboard_pprint(push_map);
         println!();
-        let push_map = fixed::get_pawn_push_mask(board::Square::E4, board::Color::Black);
+        let push_map = fixed::get_pawn_push_mask(primitives::Square::E4, primitives::Color::Black);
         test_support::bitboard_pprint(push_map);
     }
 
@@ -197,7 +197,7 @@ mod test {
     fn show_knight_attack_map() {
         fixed::init_knight_attacks();
 
-        let attack_map = fixed::get_knight_attack_mask(board::Square::H4);
+        let attack_map = fixed::get_knight_attack_mask(primitives::Square::H4);
 
         println!();
         test_support::bitboard_pprint(attack_map);
@@ -208,7 +208,7 @@ mod test {
     fn show_king_attack_map() {
         fixed::init_king_attacks();
 
-        let attack_map = fixed::get_king_attack_mask(board::Square::D5);
+        let attack_map = fixed::get_king_attack_mask(primitives::Square::D5);
 
         println!();
         test_support::bitboard_pprint(attack_map);

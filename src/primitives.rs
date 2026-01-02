@@ -2,7 +2,10 @@ use std::ops;
 use strum::EnumCount;
 use strum_macros::{Display, EnumCount, EnumIter, EnumString};
 
-#[derive(Clone, Copy, PartialEq, Eq, EnumCount)]
+use crate::errors;
+
+/// A chess piece on that can be on a board.
+#[derive(Clone, Copy, PartialEq, Eq, EnumCount, Debug)]
 pub enum Piece {
     Pawn,
     Knight,
@@ -12,7 +15,28 @@ pub enum Piece {
     King,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, EnumCount, EnumIter)]
+/// A piece that a pawn can promote to when it ahs reached the final rank
+#[derive(Clone, Copy, Debug)]
+pub enum PromotionPiece {
+    Knight,
+    Bishop,
+    Rook,
+    Queen
+}
+
+impl From<PromotionPiece> for Piece {
+    /// Converts a `PromotionPiece` to its corresponding `Piece`
+    fn from(value: PromotionPiece) -> Self {
+        match value {
+            PromotionPiece::Knight => Piece::Knight,
+            PromotionPiece::Bishop => Piece::Bishop,
+            PromotionPiece::Rook => Piece::Rook,
+            PromotionPiece::Queen => Piece::Queen
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, EnumCount, EnumIter, Debug)]
 pub enum Color {
     White,
     Black,
@@ -174,6 +198,12 @@ impl TryFrom<u8> for Square {
                 Square::COUNT - 1
             ))
         }
+    }
+}
+
+impl From<Square> for u8 {
+    fn from(value: Square) -> Self {
+        value as u8
     }
 }
 
@@ -473,16 +503,166 @@ impl Bitboard {
     }
 }
 
+
+pub struct Move(u16);
+
+// TODO: Can make masking and shifting more efficient. Currently two operations: masking + shifting.
+impl Move {
+    // Masks get the right amount of bits. Shifts, put the bits in
+    // the write place in the encoding.
+    // Must apply shift to mask in order to pick out values.
+    const FROM_MASK: u16 = 0b00111111;
+    const FROM_SHIFT: usize = 9;
+
+    const TO_MASK: u16 = 0b00111111;
+    const TO_SHIFT: usize = 3;
+
+    const PROMO_MASK: u16 =0b00000111;
+    const PROMO_SHIFT: usize = 0;
+
+
+    /// Creates a new `Move`.
+    /// 
+    /// **Note:** The `Move`'s color is implied from the internal state of [`Game`].
+    /// 
+    /// # Errors
+    /// Error handling for invalid moves is done when the `Move` is passed to the [`Game`] type.
+    /// Not when it is created.
+    pub fn new(from: Square, to: Square,  promotion: Option<PromotionPiece>) -> Self {
+        let from: u16 = u8::from(from) as u16 & Self::FROM_MASK;
+        let to: u16 = u8::from(to) as u16 & Self::TO_MASK;
+        let promo_bits: u16 = Self::promo_to_bits(promotion) & Self::PROMO_MASK;
+
+        Self(
+            from << Self::FROM_SHIFT
+            | to << Self::TO_SHIFT
+            | promo_bits << Self::PROMO_SHIFT
+        )
+    }
+
+    pub fn from(&self) -> Result<Square, String> {
+        let from_bits = ((self.0 >> Self::FROM_SHIFT) & Self::FROM_MASK) as u8;
+        Square::try_from(from_bits)
+    }
+
+    pub fn to(&self) -> Result<Square, String> {
+        let to_bits = ((self.0 >> Self::TO_SHIFT) & Self::TO_MASK) as u8;
+        Square::try_from(to_bits)
+    }
+
+    pub fn promotion(&self) -> Result<Option<PromotionPiece>, errors::BitCodingError> {
+        let promo_bits = ((self.0 >> Self::PROMO_SHIFT) & Self::PROMO_MASK) as u8;
+        Self::bits_to_promo(promo_bits)
+    }
+
+    /// Converts a `PromotionPiece` into a binary representation.
+    /// 
+    /// **Note:** Returns a `u16` although the encoding can fit into 3 bits.
+    fn promo_to_bits(promotion: Option<PromotionPiece>) -> u16 {
+        match promotion {
+            Some(PromotionPiece::Knight) => 1,
+            Some(PromotionPiece::Bishop) => 2,
+            Some(PromotionPiece::Rook) => 3,
+            Some(PromotionPiece::Queen) => 4,
+            _ => 0
+        }
+    }
+
+    /// Converts a 3-bit binary representation.
+    fn bits_to_promo(promo_bits: u8) -> Result<Option<PromotionPiece>, errors::BitCodingError> {
+        match promo_bits {
+            0 => Ok(None),
+            1 => Ok(Some(PromotionPiece::Knight)),
+            2 => Ok(Some(PromotionPiece::Bishop)),
+            3 => Ok(Some(PromotionPiece::Rook)),
+            4 => Ok(Some(PromotionPiece::Queen)),
+            _ => Err(errors::BitCodingError::ValueOutOfRange)
+        }
+    }
+}
+
+
+/// Stores the castling rights
+/// 
+/// Bit order: (0) Wk, (1) Wq, (2) Bk, (3) Bq
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(transparent)]
+pub struct CastlingRights(u8);
+
+impl CastlingRights {
+    pub const NONE: Self = Self(0);
+    pub const ALL: Self = Self(0b00001111);
+    pub const WK: Self = Self(1 << 0);      // White kingside
+    pub const WQ: Self = Self(1 << 1);      // White queenside
+    pub const BK: Self = Self(1 << 2);      // Black kingside
+    pub const BQ: Self = Self(1 << 3);      // Black queenside
+
+    #[inline]
+    pub fn new() -> Self {
+        Self::ALL
+    }
+
+    #[inline]
+    pub fn blank() -> Self {
+        Self::NONE
+    }
+
+    #[inline]
+    pub fn has(self, flag: Self) -> bool {
+        self.0 & flag.0 != 0
+    }
+
+    #[inline]
+    pub fn set(&mut self, flag: Self) {
+        self.0 |= flag.0;
+    }
+
+    #[inline]
+    pub fn clear(&mut self, flag: Self) {
+        self.0 &= !flag.0;
+    }
+
+    #[inline]
+    pub fn clear_all(&mut self) {
+        self.0 = 0;
+    }
+
+    #[inline]
+    pub fn white_kingside(self) -> bool {
+        self.has(Self::WK)
+    }
+
+    #[inline]
+    pub fn white_queenside(self) -> bool {
+        self.has(Self::WQ)
+    }
+
+    #[inline]
+    pub fn black_kingside(self) -> bool {
+        self.has(Self::BK)
+    }
+
+    #[inline]
+    pub fn black_queenside(self) -> bool {
+        self.has(Self::BQ)
+    }
+
+    #[inline]
+    pub fn to_u8(self) -> u8 {
+        self.0
+    }
+}
+
 #[cfg(test)]
 mod test {
-    use crate::{board, test_support};
+    use crate::{primitives, test_support};
 
     #[test]
     #[ignore]
     fn show_diagonal_mask() {
         println!();
-        let square = board::Square::C8;
-        let mask = board::Bitboard::get_diagonal_mask(square);
+        let square = primitives::Square::C8;
+        let mask = primitives::Bitboard::get_diagonal_mask(square);
 
         println!("Testing square: {:?} ({})", square, square.index());
         test_support::bitboard_pprint(mask);
@@ -490,17 +670,17 @@ mod test {
 
     #[test]
     fn test_get_file_mask() {
-        let square = board::Square::B2;
-        let file_mask = board::Bitboard::get_file_mask(square);
+        let square = primitives::Square::B2;
+        let file_mask = primitives::Bitboard::get_file_mask(square);
 
-        assert_eq!(file_mask, board::Bitboard::FILE_B);
+        assert_eq!(file_mask, primitives::Bitboard::FILE_B);
     }
 
     #[test]
     fn test_get_rank_mask() {
-        let square = board::Square::H6;
-        let rank_mask = board::Bitboard::get_rank_mask(square);
+        let square = primitives::Square::H6;
+        let rank_mask = primitives::Bitboard::get_rank_mask(square);
 
-        assert_eq!(rank_mask, board::Bitboard::RANK_6);
+        assert_eq!(rank_mask, primitives::Bitboard::RANK_6);
     }
 }

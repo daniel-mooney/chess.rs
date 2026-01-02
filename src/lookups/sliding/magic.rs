@@ -1,7 +1,7 @@
 use log::warn;
 use strum::{EnumCount, IntoEnumIterator};
 
-use crate::board::{Bitboard, Piece, Square};
+use crate::primitives::{Bitboard, Piece, Square};
 use crate::lookups::sliding::masks;
 use rand::Rng;
 use std::sync::OnceLock;
