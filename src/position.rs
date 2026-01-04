@@ -376,14 +376,12 @@ impl Position {
         let is_capture = to_occupancy.is_some() || is_enpassant;
 
         // If capturing, check if not trying to capture a friendly piece
-        if matches!(to_occupancy, Some((c, _)) if c == mover_color) {
+        if to_occupancy.is_some_and(|(c,_)| c == mover_color) {
             return Err(errors::IllegalMove::InvalidCapture);
         }
 
         // Check if trying to castle
-        let castling_dir = if mover_piece != Piece::King {
-            None
-        } else {
+        let castling_dir = if mover_piece == Piece::King {
             match mover_color {
                 Color::White if to == Square::C1 => Some(CastlingDirection::QueenSide),
                 Color::White if to == Square::G1 => Some(CastlingDirection::KingSide),
@@ -391,6 +389,8 @@ impl Position {
                 Color::Black if to == Square::G8 => Some(CastlingDirection::KingSide),
                 _ => None
             }
+        } else {
+            None
         };
 
         // Check for valid castling, if not castling, check regular motion
@@ -409,6 +409,7 @@ impl Position {
                 _ => unreachable!()
             };
 
+            // Mask includes the first blocking piece e.g. the king's square when there is a clear path
             let rook_path = get_attack_mask(
                 rook_square,
                 Piece::Rook, 
@@ -418,7 +419,7 @@ impl Position {
             );
 
             let king_bb = self.get_piece_bitboard(mover_color, Piece::King);
-            let clear_castle_path = rook_path & king_bb != Bitboard::EMPTY;
+            let clear_castle_path = !(rook_path & king_bb).is_empty();
 
             // Check if blocked by check
             let king_rank = match mover_color {
@@ -426,9 +427,9 @@ impl Position {
                 Color::Black => Bitboard::RANK_8
             };
 
+            // Covers King being in check. Rook path does not include the rook's position
             let opp_attack_mask = self.opponent_attack_map(mover_color);
-            // Covers King being in check
-            let blocked_by_check = king_rank & rook_path & opp_attack_mask != Bitboard::EMPTY;
+            let blocked_by_check = !(king_rank & rook_path & opp_attack_mask).is_empty();
 
             if !clear_castle_path || blocked_by_check {
                 return Err(errors::IllegalMove::InvalidCastling);
@@ -457,7 +458,7 @@ impl Position {
 
         // Get the captured piece
         let captured = if is_enpassant {
-            let capture_square = unsafe{ Square:: from_file_and_rank_unchecked(to.file(), from.rank()) };
+            let capture_square = Self::get_en_passant_capture_square(from, to);
             self.square_map[capture_square]
         } else {
             to_occupancy
@@ -475,6 +476,12 @@ impl Position {
         };
 
         Ok(move_info)
+    }
+
+    /// Returns the square of the pawn captured by en passant. `from` and `to`
+    /// defines the motion of the capturing piece.
+    fn get_en_passant_capture_square(from: Square, to: Square) -> Square {
+        unsafe{ Square:: from_file_and_rank_unchecked(to.file(), from.rank()) }
     }
     
     pub fn unapply_move(&mut self, undo: UndoMove) {
