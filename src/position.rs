@@ -1,6 +1,8 @@
 use std::str::FromStr;
 
-use crate::primitives::{Bitboard, Color, Piece, Square, Move, CastlingRights};
+use crate::errors::IllegalMove;
+use crate::lookups::get_attack_mask;
+use crate::primitives::{Bitboard, CastlingRights, Color, Move, Piece, PromotionPiece, Square, CastlingDirection};
 use crate::{errors, lookups};
 use strum::{EnumCount, IntoEnumIterator};
 
@@ -196,18 +198,16 @@ impl Position {
         let mut it = rights_str.chars();
 
         for (i, ch) in it.by_ref().take(4).enumerate() {
-            let to_set = match ch {
-                'K' => CastlingRights::WK,
-                'Q' => CastlingRights::WQ,
-                'k' => CastlingRights::BK,
-                'q' => CastlingRights::BQ,
+            match ch {
+                'K' => rights.set(Color::White, CastlingDirection::KingSide),
+                'Q' => rights.set(Color::White, CastlingDirection::QueenSide),
+                'k' => rights.set(Color::Black, CastlingDirection::KingSide),
+                'q' => rights.set(Color::Black, CastlingDirection::QueenSide),
                 '-' if i == 0 => break,   // No castling rights
                 _ => return Err(errors::FenError::InvalidCastlingRights)
             };
-
-            rights.set(to_set);
         }
-
+        
         if it.next().is_some() {
             return Err(errors::FenError::InvalidCastlingRights);
         }
@@ -283,40 +283,274 @@ impl Position {
         // Check legality of the move i.e. using lookup tables, is the piece there, etc
         // Manages all entries in the position struct
         let (from, to, promo) = mv.unpack();
-        let (mv_color, mv_piece) = self.square_map[from].ok_or(errors::IllegalMove::MissingPiece)?;
+        let (from_color, from_piece) = self.square_map[from].ok_or(errors::IllegalMove::MissingPiece)?;
+        
+        // Check if trying to move to a square already occupied by a friendly piece.
+        let mut is_taking = false;
+        if let Some((to_color, _)) = self.square_map[to] {
+            if to_color == from_color {
+                return Err(errors::IllegalMove::InvalidCapture);
+            } else {
+                is_taking = true;
+            }
+        }
 
-        // Check if to square valid for piece type and board configuration
-        let bb_to = Bitboard::from(to);
+        // Check if `to` square valid for piece type and board configuration
+        let attack_mask = get_attack_mask(
+            from,
+            from_piece,
+            from_color,
+            self.occupied(),
+            is_taking
+        );
 
-        // If taking a piece, check if there is friendly fire
+        if !attack_mask.is_set(to) {
+            return Err(errors::IllegalMove::InvalidMotion);
+        }
 
-        // Check pins i.e. is king undercheck if move is made
+        // Promotion checks
+        // Pawns must promote on final rank. Only pawns on the final rank can promote
+        let is_pawn_promo_sq = from_piece == Piece::Pawn && matches!(to.rank(), 0 | 7);
+        if promo.is_some() != is_pawn_promo_sq {
+            return Err(errors::IllegalMove::InvalidPromotion);
+        }
 
+        // Remove piece from bitboard to see if its pinned
+        self.pieces[from_color][from_piece].clear(from);
+        self.square_map[from] = None;
 
+        if self.is_checked(from_color) {
+            // Undo piece removal if it causes a pin
+            self.pieces[from_color][from_piece].set(from);
+            self.square_map[from] = Some((from_color, from_piece));
+
+            return Err(errors::IllegalMove::Pinned);
+        }
+
+        // Make the move i.e. update bitboard of from piece and to piece (if taking)
+        if is_taking {
+            let (to_color, to_piece) = self.square_map[to].unwrap();
+            self.pieces[to_color][to_piece].clear(to);
+            self.square_map[to] = None;
+        }
+        
+        if let Some(promo_piece) = promo {
+            // Promotion move
+            self.pieces[from_color][Piece::from(promo_piece)].set(to);
+            self.square_map[to] = Some((from_color, Piece::from(promo_piece)));
+        } else {
+            // Normal move
+            self.pieces[from_color][from_piece].set(to);
+            self.square_map[to] = Some((from_color, from_piece));
+        }
+
+        // TODO: EP, Castling, halfmove/fullmove clock updates
+        self.side_to_move = self.side_to_move.opposite();
+        Ok(())
+    }
+
+    
+    pub fn apply_move(&mut self, mv: Move) -> Result<UndoMove, errors::IllegalMove> {
+        let move_info = self.validate_move(mv)?;
 
         todo!()
+    }
+    
+    fn apply_move_unchecked(&mut self, mv: Move) -> UndoMove {
+        todo!()
+    }
+
+    /// Validates the legality of a move.
+    /// 
+    /// # Implementation
+    /// This function does not check for pins. Pins must be checked separately.
+    fn validate_move(&self, mv: Move) -> Result<MoveInfo, errors::IllegalMove> {
+        // Is castling?, En passant for takes as well
+        let (from, to, promo) = mv.unpack();
+        let (mover_color, mover_piece) = self.square_map[from].ok_or(errors::IllegalMove::MissingPiece)?;
+
+        let to_occupancy = self.square_map[to];
+
+        // Impossible for `to` square and en_passant square to be equal. Only pawns can take en passant
+        let is_enpassant = self.en_passant.is_some_and(|x| x == to) && mover_piece == Piece::Pawn;
+        let is_capture = to_occupancy.is_some() || is_enpassant;
+
+        // If capturing, check if not trying to capture a friendly piece
+        if matches!(to_occupancy, Some((c, _)) if c == mover_color) {
+            return Err(errors::IllegalMove::InvalidCapture);
+        }
+
+        // Check if trying to castle
+        let castling_dir = if mover_piece != Piece::King {
+            None
+        } else {
+            match mover_color {
+                Color::White if to == Square::C1 => Some(CastlingDirection::QueenSide),
+                Color::White if to == Square::G1 => Some(CastlingDirection::KingSide),
+                Color::Black if to == Square::C8 => Some(CastlingDirection::QueenSide),
+                Color::Black if to == Square::G8 => Some(CastlingDirection::KingSide),
+                _ => None
+            }
+        };
+
+        // Check for valid castling, if not castling, check regular motion
+        if let Some(castling_dir) = castling_dir {
+            // Check castling permissions. Assume permissions are lost when a king or rook moves
+            if !self.castling_rights.has(mover_color, castling_dir) {
+                return Err(errors::IllegalMove::InvalidCastling)
+            }
+
+            // Check if clear path between rook and king. If the rook moved, caught in the castling rights check
+            let rook_square = match castling_dir {
+                CastlingDirection::KingSide if mover_color == Color::White => Square::H1,
+                CastlingDirection::QueenSide if mover_color == Color::White => Square::A1,
+                CastlingDirection::KingSide if mover_color == Color::Black => Square::H8,
+                CastlingDirection::QueenSide if mover_color == Color::Black => Square::A8,
+                _ => unreachable!()
+            };
+
+            let rook_path = get_attack_mask(
+                rook_square,
+                Piece::Rook, 
+                mover_color,
+                self.occupied(),
+                false
+            );
+
+            let king_bb = self.get_piece_bitboard(mover_color, Piece::King);
+            let clear_castle_path = rook_path & king_bb != Bitboard::EMPTY;
+
+            // Check if blocked by check
+            let king_rank = match mover_color {
+                Color::White => Bitboard::RANK_1,
+                Color::Black => Bitboard::RANK_8
+            };
+
+            let opp_attack_mask = self.opponent_attack_map(mover_color);
+            // Covers King being in check
+            let blocked_by_check = king_rank & rook_path & opp_attack_mask != Bitboard::EMPTY;
+
+            if !clear_castle_path || blocked_by_check {
+                return Err(errors::IllegalMove::InvalidCastling);
+            }
+            // --- Valid castling
+        } else {
+            // Check if `to` square defines a valid move for the piece type and board
+            let attack_mask = get_attack_mask(
+                from,
+                mover_piece,
+                mover_color,
+                self.occupied(),
+                is_capture
+            );
+
+            if !attack_mask.is_set(to) {
+                return Err(errors::IllegalMove::InvalidMotion);
+            }
+        }
+
+        // Pawns must promote on the final rank. Only pawns can promote
+        let is_pawn_promo_sq = mover_piece == Piece::Pawn && matches!(to.rank(), 0 | 7);
+        if promo.is_some() != is_pawn_promo_sq {
+            return Err(errors::IllegalMove::InvalidPromotion);
+        }
+
+        // Get the captured piece
+        let captured = if is_enpassant {
+            let capture_square = unsafe{ Square:: from_file_and_rank_unchecked(to.file(), from.rank()) };
+            self.square_map[capture_square]
+        } else {
+            to_occupancy
+        };
+
+        let move_info = MoveInfo {
+            from: from,
+            to: to,
+            mover_color: mover_color,
+            mover_piece: mover_piece,
+            captured: captured,
+            promotion: promo,
+            castling: castling_dir,
+            en_passant: is_enpassant,
+        };
+
+        Ok(move_info)
+    }
+    
+    pub fn unapply_move(&mut self, undo: UndoMove) {
+        // Need to verify that the undo is valid i.e. linked to the current move
     }
 
     /// Returns `True` if the king with provided `color` is under check
     pub fn is_checked(&self, color: Color) -> bool {
-        // Form attack map of opponent
+        self.opponent_attack_map(color) & self.get_piece_bitboard(color, Piece::King) != Bitboard::EMPTY
+    }
+
+    fn opponent_attack_map(&self, color: Color) -> Bitboard {
         let mut opp_attack_map = Bitboard::EMPTY;
         let board_cfg = self.occupied();
 
         for (sq_info, sq) in self.square_map.iter().copied().zip(Square::iter()) {
-            let Some((color, piece)) = sq_info else { continue };
-
-            opp_attack_map |= lookups::get_attack_mask(
-                sq,
-                piece,
-                color,
-                board_cfg,
-                true        // Only care about if taking scenario when in check
-            );
+            let Some((opp_color, opp_piece)) = sq_info else { continue };
+            
+            if opp_color == color.opposite() {
+                opp_attack_map |= lookups::get_attack_mask(
+                    sq,
+                    opp_piece,
+                    color,
+                    board_cfg,
+                    true        // Only care about if taking scenario when in check
+                );
+            }
         }
 
-        // Is the king within the opponent attack mask?
-        opp_attack_map & self.get_piece_bitboard(color, Piece::King) != Bitboard::EMPTY
+        opp_attack_map
+    }
+
+    // The `remove_piece_at`, `place_piece_at` and `move_piece` functions are used to maintain
+    // the invariant between pieces and square_map local to each other
+
+    /// Removes a piece from a given `square`.
+    /// Returns the removed piece and its color, or None if no piece was removed.
+    fn remove_piece_at(&mut self, square: Square) -> Option<(Color, Piece)> {
+        let to_remove = self.square_map[square];
+
+        // Remove from bitboard if a piece was present
+        if let Some((color, piece)) = to_remove {
+            self.pieces[color][piece].clear(square);
+        }
+
+        self.square_map[square] = None;
+
+        debug_assert!(self.consistent_piece_repr(), "Inconsistent square representaion");
+
+        to_remove
+    }
+
+    /// Places a piece at the provided `square`.
+    /// 
+    /// # Implementation
+    /// This method cannot overwrite another `Piece` i.e. `square` must already be empty
+    fn place_piece_at(&mut self, square: Square, color: Color, piece: Piece) {
+        debug_assert!(
+            self.square_map[square].is_none(),
+            "Trying to place a piece at an occupied square"
+        );
+        
+        self.square_map[square] = Some((color, piece));
+        self.pieces[color][piece].set(square);
+
+        debug_assert!(self.consistent_piece_repr(), "Inconsistent square representaion");
+    }
+
+    /// Moves a piece from `from` to `to`. 
+    /// Returns the piece which exists at `to` before the move, or `None` if no piece existed there
+    fn move_piece(&mut self, from: Square, to: Square) -> Result<Option<(Color, Piece)>, errors::IllegalMove> {
+        let (mv_color, mv_piece) = self.remove_piece_at(from).ok_or(errors::IllegalMove::MissingPiece)?;
+        let removed = self.remove_piece_at(to);
+        self.place_piece_at(to, mv_color, mv_piece);
+        
+        Ok(removed)
     }
 
     #[deprecated]
@@ -333,6 +567,47 @@ impl Position {
             }
         }
     }
+
+    /// Checks if square_map and the piece Bitboards are consistent
+    #[cfg(debug_assertions)]
+    fn consistent_piece_repr(&self) -> bool {
+        for square in Square::iter() {
+            let expected = self.square_map[square];
+
+            for color in Color::iter() {
+                for piece in Piece::iter() {
+                    let actual = self.pieces[color][piece].is_set(square);
+                    let should_be_set = expected == Some((color, piece));
+
+                    if actual != should_be_set {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
+    }
+}
+
+/// Information about a move that is given directly and implied
+struct MoveInfo {
+    from: Square,
+    to: Square,
+    mover_color: Color,
+    mover_piece: Piece,
+    captured: Option<(Color, Piece)>,
+    promotion: Option<PromotionPiece>,
+    castling: Option<CastlingDirection>,
+    en_passant: bool,
+    // is_double_pawn_push: bool,
+}
+
+
+/// Stores information needed to undo a move
+pub struct UndoMove {
+    mv: Move,                                   // The move that was made
+    captured_piece: Option<(Piece, Square)>,    // Color inferred from side_to_move in [`Position`]
+    castling_rights: CastlingRights,            // Castling rights before the move
 }
 
 #[cfg(test)]

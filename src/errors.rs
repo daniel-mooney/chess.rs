@@ -4,11 +4,13 @@
 #[derive(Debug)]
 pub enum IllegalMove{
     InCheck,                    // Friendly king is in check if the move was to be made
+    Pinned,                     // The piece trying to be moved is pinned
     GameOver,                   // The game is over. No more moves allowed
     InvalidCapture,             // An invalid capture. Typically when trying to capture a friendly piece
     InvalidMotion,              // An invalid piece motion e.g. trying to move a piece to a square it cannot reach
     InvalidPromotion,           // Trying to promote a piece that cannot be promoted, or a pawn not on the final rank
     MissingPiece,               // Trying to move a piece that does not exist
+    InvalidCastling,            // Trying to castle when not able to e.g. through check, without rights, blocked
 }
 
 /// A Fen parsing error. See Forsyth-Edwards Notation

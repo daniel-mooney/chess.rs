@@ -86,10 +86,14 @@ fn generate_pawn_attack(square: Square, color: Color) -> Bitboard {
 #[inline]
 fn generate_pawn_push(square: Square, color: Color) -> Bitboard {
     let mask = Bitboard::from(square);
-
+    let double_push = if matches!(square.rank(), 1 | 6) {
+        Bitboard::from(square)
+    } else {
+        Bitboard::EMPTY
+    };
     match color {
-        Color::White => mask << 8,
-        Color::Black => mask >> 8,
+        Color::White => mask << 8 | double_push << 16,
+        Color::Black => mask >> 8 | double_push >> 16,
     }
 }
 

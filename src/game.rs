@@ -1,14 +1,9 @@
 use crate::errors::IllegalMove;
-use crate::position::Position;
+use crate::position::{Position, UndoMove};
 use crate::primitives::{Move, Color, Piece, Square, CastlingRights};
 
 
-/// Stores information needed to undo a move
-pub struct UndoMove {
-    mv: Move,                                   // The move that was made
-    captured_piece: Option<(Piece, Square)>,    // Color inferred from side_to_move in [`Position`]
-    castling_rights: CastlingRights,            // Castling rights before the move
-}
+
 
 /// An `Outcome` of a game of Chess
 pub enum Outcome {

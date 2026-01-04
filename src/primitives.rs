@@ -153,6 +153,10 @@ impl Square {
         self as usize
     }
 
+    pub unsafe fn from_file_and_rank_unchecked(file: usize, rank: usize) -> Square {
+        unsafe { Self::from_index_unchecked((rank * 8 + file) as u8) }
+    }
+
     /// Creates a `Square` from its corresponding index (0-63).
     /// Indexing starts at `A1` (idx = 0), moving row-wise, ending at `H8` (idx = 63).
     ///
@@ -592,6 +596,12 @@ impl Move {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CastlingDirection {
+    KingSide,
+    QueenSide
+}
+
 /// Stores the castling rights
 /// 
 /// Bit order: (0) Wk, (1) Wq, (2) Bk, (3) Bq
@@ -618,17 +628,39 @@ impl CastlingRights {
     }
 
     #[inline]
-    pub fn has(self, flag: Self) -> bool {
-        self.0 & flag.0 != 0
+    pub fn has(self, color: Color, side: CastlingDirection) -> bool {
+        let flag = match (color, side) {
+            (Color::White, CastlingDirection::KingSide) => Self::WK,
+            (Color::White, CastlingDirection::QueenSide) => Self::WQ,
+            (Color::Black, CastlingDirection::KingSide) => Self::BK,
+            (Color::Black, CastlingDirection::QueenSide) => Self::BQ,
+        };
+
+        (self.0 & flag.0) != 0
     }
 
     #[inline]
-    pub fn set(&mut self, flag: Self) {
+    pub fn set(&mut self, color: Color, side: CastlingDirection) {
+        let flag = match (color, side) {
+            (Color::White, CastlingDirection::KingSide) => Self::WK,
+            (Color::White, CastlingDirection::QueenSide) => Self::WQ,
+            (Color::Black, CastlingDirection::KingSide) => Self::BK,
+            (Color::Black, CastlingDirection::QueenSide) => Self::BQ,
+        };
+
         self.0 |= flag.0;
+        
     }
 
     #[inline]
-    pub fn clear(&mut self, flag: Self) {
+    pub fn clear(&mut self, color: Color, side: CastlingDirection) {
+        let flag = match (color, side) {
+            (Color::White, CastlingDirection::KingSide) => Self::WK,
+            (Color::White, CastlingDirection::QueenSide) => Self::WQ,
+            (Color::Black, CastlingDirection::KingSide) => Self::BK,
+            (Color::Black, CastlingDirection::QueenSide) => Self::BQ,
+        };
+
         self.0 &= !flag.0;
     }
 
@@ -638,23 +670,11 @@ impl CastlingRights {
     }
 
     #[inline]
-    pub fn white_kingside(self) -> bool {
-        self.has(Self::WK)
-    }
-
-    #[inline]
-    pub fn white_queenside(self) -> bool {
-        self.has(Self::WQ)
-    }
-
-    #[inline]
-    pub fn black_kingside(self) -> bool {
-        self.has(Self::BK)
-    }
-
-    #[inline]
-    pub fn black_queenside(self) -> bool {
-        self.has(Self::BQ)
+    pub fn clear_color(&mut self, color: Color) {
+        match color {
+            Color::White => self.0 &= 0b11111100,
+            Color::Black => self.0 &= 0b11110011,
+        }
     }
 
     #[inline]
