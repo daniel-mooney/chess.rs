@@ -1,10 +1,13 @@
 use crate::errors::IllegalMove;
 use crate::position::Position;
-use crate::primitives::{Move, Color};
-use crate::errors;
+use crate::primitives::{Move, Color, Piece, Square, CastlingRights};
 
-pub struct UndoRecord {
-    mv: Move,
+
+/// Stores information needed to undo a move
+pub struct UndoMove {
+    mv: Move,                                   // The move that was made
+    captured_piece: Option<(Piece, Square)>,    // Color inferred from side_to_move in [`Position`]
+    castling_rights: CastlingRights,            // Castling rights before the move
 }
 
 /// An `Outcome` of a game of Chess
@@ -24,7 +27,7 @@ pub enum DrawReason {
 /// A `Game`
 pub struct Game {
     position: Position,
-    history: Vec<UndoRecord>,
+    history: Vec<UndoMove>,
 }
 
 impl Game {
@@ -41,6 +44,7 @@ impl Game {
     }
 
     pub fn make_move(&mut self, mv: Move) -> Result<Option<Outcome>, IllegalMove> {
-        todo!()
+        todo!() 
+        // Doesn't check legality of move, just handles Undo
     }
 }

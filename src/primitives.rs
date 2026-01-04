@@ -5,7 +5,7 @@ use strum_macros::{Display, EnumCount, EnumIter, EnumString};
 use crate::errors;
 
 /// A chess piece on that can be on a board.
-#[derive(Clone, Copy, PartialEq, Eq, EnumCount, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, EnumCount, EnumIter, Debug)]
 pub enum Piece {
     Pawn,
     Knight,
@@ -503,7 +503,13 @@ impl Bitboard {
     }
 }
 
-
+/// A `Move` in chess
+/// 
+/// Bit layout (from MSB to LSB):
+/// 1 bits: Unused
+/// 6 bits: From square (0-63)
+/// 6 bits: To square (0-63)
+/// 3 bits: Promotion piece (0 = none, 1 = Knight, 2 = Bishop, 3 = Rook, 4 = Queen)
 pub struct Move(u16);
 
 // TODO: Can make masking and shifting more efficient. Currently two operations: masking + shifting.
@@ -580,7 +586,6 @@ impl Move {
         }
     }
 }
-
 
 /// Stores the castling rights
 /// 

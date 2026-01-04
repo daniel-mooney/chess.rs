@@ -2,15 +2,16 @@ use std::str::FromStr;
 
 use crate::primitives::{Bitboard, Color, Piece, Square, Move, CastlingRights};
 use crate::errors;
-use strum::EnumCount;
+use strum::{EnumCount, IntoEnumIterator};
 
 pub struct Position {
     pieces: [[Bitboard; Piece::COUNT]; Color::COUNT],       // [color][piece]
     side_to_move: Color,
     castling_rights: CastlingRights,
     en_passant: Option<Square>,
-    halfmove_clock: u8,     // Draw if this reaches 100
+    halfmove_clock: u8,                                     // Draw if this reaches 100
     n_fullmoves: u16,
+    square_map: [Option<(Color, Piece)>; Square::COUNT]     // Helper mapping for getting piece type
 }
 
 impl Position {
@@ -38,10 +39,13 @@ impl Position {
         black[Piece::Queen].set(Square::D8);
         black[Piece::King].set(Square::E8);
 
+        // Cannot be called before Bitboard initalisation
+        position.fill_square_map();
+
         position
     }
 
-    /// Creates an empty position
+    /// Creates an new position with empty piece `Bitboard`s.
     pub fn blank() -> Position {
         Self {
             pieces: [[Bitboard::EMPTY; Piece::COUNT]; Color::COUNT],
@@ -50,6 +54,36 @@ impl Position {
             en_passant: None,
             halfmove_clock: 0,
             n_fullmoves: 1,
+            square_map: [None; Square::COUNT]
+        }
+    }
+
+    /// Sets all squares in the square map using the pieces bitboards
+    /// 
+    /// # Safety 
+    /// All piece bitboards must be filled out before this function is called otherwise
+    /// the resulting square map will be incorrect.
+    /// 
+    /// # Performance
+    /// This method can be expensive if called repeatibly. It should only be used on
+    /// initialisation
+    fn fill_square_map(&mut self) {
+        self.square_map = [None; Square::COUNT];
+
+        for color in Color::iter() {
+            for piece in Piece::iter() {
+                let bitboard = self.get_piece_bitboard(color, piece);
+                for square in Square::iter() {
+                    debug_assert!(
+                        !(bitboard.is_set(square) && self.square_map[square].is_some()),
+                        "Two pieces cannot occupy the same square at the same time."
+                    );
+
+                    if bitboard.is_set(square) {
+                        self.square_map[square] = Some((color, piece));
+                    }
+                }
+            }
         }
     }
 
@@ -233,11 +267,19 @@ impl Position {
     }
 
     /// Returns a `Bitboard` specifying the locations of `color`'s `piece` type.
-    pub fn pieces(&self, color: Color, piece: Piece) -> Bitboard {
-        todo!()
+    pub fn get_piece_bitboard(&self, color: Color, piece: Piece) -> Bitboard {
+        self.pieces[color][piece]
     }
 
-    pub fn make_move(&mut self, mv: Move) {
+    /// Returns the `Piece` and its `Color` at the provided `Square`. Is `None` if
+    /// no `Piece` is there.
+    pub fn at_square(&self, square: Square) -> Option<(Color, Piece)> {
+        self.square_map[square]
+    }
+
+    pub fn make_move(&mut self, mv: Move) -> Result<(), errors::IllegalMove> {
+        // Check legality of the move i.e. using lookup tables, is the piece there, etc
+        // Manages all entries in the position struct
         todo!()
     }
 
@@ -260,7 +302,7 @@ impl Position {
 #[cfg(test)]
 mod test {
     use crate::{
-        position::{self, Color, Position}, primitives::Piece, test_support
+        position::{self, Color, Position}, test_support
     };
 
     #[test]
