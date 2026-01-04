@@ -280,6 +280,8 @@ impl Position {
     pub fn make_move(&mut self, mv: Move) -> Result<(), errors::IllegalMove> {
         // Check legality of the move i.e. using lookup tables, is the piece there, etc
         // Manages all entries in the position struct
+        let (from, to, promo) = mv.unpack();
+
         todo!()
     }
 

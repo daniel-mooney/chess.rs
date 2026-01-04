@@ -546,19 +546,24 @@ impl Move {
         )
     }
 
-    pub fn from(&self) -> Result<Square, String> {
+    pub fn from(&self) -> Square {
         let from_bits = ((self.0 >> Self::FROM_SHIFT) & Self::FROM_MASK) as u8;
-        Square::try_from(from_bits)
+        Square::try_from(from_bits).unwrap()
     }
 
-    pub fn to(&self) -> Result<Square, String> {
+    pub fn to(&self) -> Square {
         let to_bits = ((self.0 >> Self::TO_SHIFT) & Self::TO_MASK) as u8;
-        Square::try_from(to_bits)
+        Square::try_from(to_bits).unwrap()
     }
 
     pub fn promotion(&self) -> Result<Option<PromotionPiece>, errors::BitCodingError> {
         let promo_bits = ((self.0 >> Self::PROMO_SHIFT) & Self::PROMO_MASK) as u8;
         Self::bits_to_promo(promo_bits)
+    }
+
+    /// Unpacks the `Move` into its components.
+    pub fn unpack(&self) -> (Square, Square, Option<PromotionPiece>) {
+        (self.from(), self.to(), self.promotion().unwrap())
     }
 
     /// Converts a `PromotionPiece` into a binary representation.
