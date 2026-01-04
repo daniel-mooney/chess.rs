@@ -8,6 +8,7 @@ pub enum IllegalMove{
     InvalidCapture,             // An invalid capture. Typically when trying to capture a friendly piece
     InvalidMotion,              // An invalid piece motion e.g. trying to move a piece to a square it cannot reach
     InvalidPromotion,           // Trying to promote a piece that cannot be promoted, or a pawn not on the final rank
+    MissingPiece,               // Trying to move a piece that does not exist
 }
 
 /// A Fen parsing error. See Forsyth-Edwards Notation

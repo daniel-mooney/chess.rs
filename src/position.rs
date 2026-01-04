@@ -1,7 +1,7 @@
 use std::str::FromStr;
 
 use crate::primitives::{Bitboard, Color, Piece, Square, Move, CastlingRights};
-use crate::errors;
+use crate::{errors, lookups};
 use strum::{EnumCount, IntoEnumIterator};
 
 pub struct Position {
@@ -250,20 +250,22 @@ impl Position {
         self.white() | self.black()
     }
 
-    /// Returns the `Bitboard` defining the location of all white pieces
-    pub fn white(&self) -> Bitboard {
-        self.pieces[Color::White]
+    /// Returns the `Bitboard` defining the location of all pieces of the given color
+    pub fn get_color_bitboard(&self, color: Color) -> Bitboard {
+        self.pieces[color]
             .iter()
             .copied()
             .fold(Bitboard::EMPTY, |a, b| a | b)
     }
 
+    /// Returns the `Bitboard` defining the location of all white pieces
+    pub fn white(&self) -> Bitboard {
+        self.get_color_bitboard(Color::White)
+    }
+
     /// Returns the `Bitboard` defining the location of all black pieces
     pub fn black(&self) -> Bitboard {
-        self.pieces[Color::Black]
-            .iter()
-            .copied()
-            .fold(Bitboard::EMPTY, |a, b| a | b)
+        self.get_color_bitboard(Color::Black)
     }
 
     /// Returns a `Bitboard` specifying the locations of `color`'s `piece` type.
@@ -281,8 +283,40 @@ impl Position {
         // Check legality of the move i.e. using lookup tables, is the piece there, etc
         // Manages all entries in the position struct
         let (from, to, promo) = mv.unpack();
+        let (mv_color, mv_piece) = self.square_map[from].ok_or(errors::IllegalMove::MissingPiece)?;
+
+        // Check if to square valid for piece type and board configuration
+        let bb_to = Bitboard::from(to);
+
+        // If taking a piece, check if there is friendly fire
+
+        // Check pins i.e. is king undercheck if move is made
+
+
 
         todo!()
+    }
+
+    /// Returns `True` if the king with provided `color` is under check
+    pub fn is_checked(&self, color: Color) -> bool {
+        // Form attack map of opponent
+        let mut opp_attack_map = Bitboard::EMPTY;
+        let board_cfg = self.occupied();
+
+        for (sq_info, sq) in self.square_map.iter().copied().zip(Square::iter()) {
+            let Some((color, piece)) = sq_info else { continue };
+
+            opp_attack_map |= lookups::get_attack_mask(
+                sq,
+                piece,
+                color,
+                board_cfg,
+                true        // Only care about if taking scenario when in check
+            );
+        }
+
+        // Is the king within the opponent attack mask?
+        opp_attack_map & self.get_piece_bitboard(color, Piece::King) != Bitboard::EMPTY
     }
 
     #[deprecated]
