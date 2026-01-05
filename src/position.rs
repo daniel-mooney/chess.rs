@@ -361,6 +361,13 @@ impl Position {
         } else {
             self.move_piece(from, to).ok();
 
+            // Track en passant
+            if move_info.mover_piece == Piece::Pawn && to.rank().abs_diff(from.rank()) == 2 {
+                self.en_passant = Some(Self::get_en_passant_square(from, to));
+            } else {
+                self.en_passant = None;
+            }
+
             // Handle castling permissions
             if move_info.mover_piece == Piece::King {
                 self.castling_rights.clear_color(move_info.mover_color);
@@ -506,6 +513,16 @@ impl Position {
         };
 
         Ok(move_info)
+    }
+
+    fn get_en_passant_square(from: Square, to: Square) -> Square {
+        let rank = if from.rank() < to.rank() {
+            to.rank() - 1
+        } else {
+            to.rank() + 1
+        };
+
+        unsafe { Square::from_file_and_rank_unchecked(to.file(), rank) }
     }
 
     /// Returns the square of the pawn captured by en passant. `from` and `to`
