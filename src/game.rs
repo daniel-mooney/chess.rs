@@ -1,14 +1,11 @@
 use crate::errors::IllegalMove;
 use crate::position::{Position, UndoMove};
-use crate::primitives::{Move, Color};
-
-
-
+use crate::primitives::{Color, Move};
 
 /// An `Outcome` of a game of Chess
 pub enum Outcome {
-    Checkmate { winner: Color},
-    Draw(DrawReason)
+    Checkmate { winner: Color },
+    Draw(DrawReason),
 }
 
 /// A reason why a game is drawn
@@ -16,7 +13,7 @@ pub enum DrawReason {
     Stalemate,
     FiftyMoveRule,
     ThreefoldRepetition,
-    InsufficientMaterial
+    InsufficientMaterial,
 }
 
 /// A `Game`

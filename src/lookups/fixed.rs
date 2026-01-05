@@ -171,17 +171,19 @@ fn generate_knight_attack(square: Square) -> Bitboard {
 
 #[cfg(test)]
 mod test {
-    use crate::{primitives, lookups::fixed, test_support};
+    use crate::{lookups::fixed, primitives, test_support};
 
     #[test]
     #[ignore]
     fn show_pawn_attack_map() {
         println!();
-        let attack_map = fixed::get_pawn_attack_mask(primitives::Square::E4, primitives::Color::White);
+        let attack_map =
+            fixed::get_pawn_attack_mask(primitives::Square::E4, primitives::Color::White);
         test_support::bitboard_pprint(attack_map);
 
         println!();
-        let attack_map = fixed::get_pawn_attack_mask(primitives::Square::E4, primitives::Color::Black);
+        let attack_map =
+            fixed::get_pawn_attack_mask(primitives::Square::E4, primitives::Color::Black);
         test_support::bitboard_pprint(attack_map);
     }
 

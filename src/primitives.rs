@@ -21,7 +21,7 @@ pub enum PromotionPiece {
     Knight,
     Bishop,
     Rook,
-    Queen
+    Queen,
 }
 
 impl From<PromotionPiece> for Piece {
@@ -31,7 +31,7 @@ impl From<PromotionPiece> for Piece {
             PromotionPiece::Knight => Piece::Knight,
             PromotionPiece::Bishop => Piece::Bishop,
             PromotionPiece::Rook => Piece::Rook,
-            PromotionPiece::Queen => Piece::Queen
+            PromotionPiece::Queen => Piece::Queen,
         }
     }
 }
@@ -508,7 +508,7 @@ impl Bitboard {
 }
 
 /// A `Move` in chess
-/// 
+///
 /// Bit layout (from MSB to LSB):
 /// 1 bits: Unused
 /// 6 bits: From square (0-63)
@@ -527,27 +527,22 @@ impl Move {
     const TO_MASK: u16 = 0b00111111;
     const TO_SHIFT: usize = 3;
 
-    const PROMO_MASK: u16 =0b00000111;
+    const PROMO_MASK: u16 = 0b00000111;
     const PROMO_SHIFT: usize = 0;
 
-
     /// Creates a new `Move`.
-    /// 
+    ///
     /// **Note:** The `Move`'s color is implied from the internal state of [`Game`].
-    /// 
+    ///
     /// # Errors
     /// Error handling for invalid moves is done when the `Move` is passed to the [`Game`] type.
     /// Not when it is created.
-    pub fn new(from: Square, to: Square,  promotion: Option<PromotionPiece>) -> Self {
+    pub fn new(from: Square, to: Square, promotion: Option<PromotionPiece>) -> Self {
         let from: u16 = u8::from(from) as u16 & Self::FROM_MASK;
         let to: u16 = u8::from(to) as u16 & Self::TO_MASK;
         let promo_bits: u16 = Self::promo_to_bits(promotion) & Self::PROMO_MASK;
 
-        Self(
-            from << Self::FROM_SHIFT
-            | to << Self::TO_SHIFT
-            | promo_bits << Self::PROMO_SHIFT
-        )
+        Self(from << Self::FROM_SHIFT | to << Self::TO_SHIFT | promo_bits << Self::PROMO_SHIFT)
     }
 
     pub fn from(&self) -> Square {
@@ -571,7 +566,7 @@ impl Move {
     }
 
     /// Converts a `PromotionPiece` into a binary representation.
-    /// 
+    ///
     /// **Note:** Returns a `u16` although the encoding can fit into 3 bits.
     fn promo_to_bits(promotion: Option<PromotionPiece>) -> u16 {
         match promotion {
@@ -579,7 +574,7 @@ impl Move {
             Some(PromotionPiece::Bishop) => 2,
             Some(PromotionPiece::Rook) => 3,
             Some(PromotionPiece::Queen) => 4,
-            _ => 0
+            _ => 0,
         }
     }
 
@@ -591,7 +586,7 @@ impl Move {
             2 => Ok(Some(PromotionPiece::Bishop)),
             3 => Ok(Some(PromotionPiece::Rook)),
             4 => Ok(Some(PromotionPiece::Queen)),
-            _ => Err(errors::BitCodingError::ValueOutOfRange)
+            _ => Err(errors::BitCodingError::ValueOutOfRange),
         }
     }
 }
@@ -599,11 +594,11 @@ impl Move {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CastlingDirection {
     KingSide,
-    QueenSide
+    QueenSide,
 }
 
 /// Stores the castling rights
-/// 
+///
 /// Bit order: (0) Wk, (1) Wq, (2) Bk, (3) Bq
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(transparent)]
@@ -612,10 +607,10 @@ pub struct CastlingRights(u8);
 impl CastlingRights {
     pub const NONE: Self = Self(0);
     pub const ALL: Self = Self(0b00001111);
-    pub const WK: Self = Self(1 << 0);      // White kingside
-    pub const WQ: Self = Self(1 << 1);      // White queenside
-    pub const BK: Self = Self(1 << 2);      // Black kingside
-    pub const BQ: Self = Self(1 << 3);      // Black queenside
+    pub const WK: Self = Self(1 << 0); // White kingside
+    pub const WQ: Self = Self(1 << 1); // White queenside
+    pub const BK: Self = Self(1 << 2); // Black kingside
+    pub const BQ: Self = Self(1 << 3); // Black queenside
 
     #[inline]
     pub fn new() -> Self {
@@ -649,7 +644,6 @@ impl CastlingRights {
         };
 
         self.0 |= flag.0;
-        
     }
 
     #[inline]

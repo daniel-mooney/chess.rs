@@ -1,9 +1,9 @@
 pub mod engine;
-pub mod position;
-pub mod primitives;
-pub mod movegen;
 pub mod errors;
 pub mod game;
+pub mod movegen;
+pub mod position;
+pub mod primitives;
 
 mod lookups;
 
@@ -12,7 +12,6 @@ mod test_support;
 
 pub use game::Game;
 pub use position::Position;
-
 
 pub fn init() {
     lookups::init_attack_maps();

@@ -1,7 +1,7 @@
 use strum::{EnumCount, IntoEnumIterator};
 
-use crate::primitives::{Bitboard, Color, Piece, Square};
 use crate::position::Position;
+use crate::primitives::{Bitboard, Color, Piece, Square};
 
 pub fn bitboard_pprint(b: Bitboard) {
     const GREEN: &str = "\x1b[32m";

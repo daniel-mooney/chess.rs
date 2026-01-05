@@ -1,7 +1,7 @@
 mod fixed;
 mod sliding;
 
-use crate::primitives::{Bitboard, Square, Piece, Color};
+use crate::primitives::{Bitboard, Color, Piece, Square};
 use fixed::{
     get_king_attack_mask, get_knight_attack_mask, get_pawn_attack_mask, get_pawn_push_mask,
 };
@@ -21,7 +21,7 @@ pub fn get_attack_mask(
     piece: Piece,
     color: Color,
     board_cfg: Bitboard,
-    is_taking: bool
+    is_taking: bool,
 ) -> Bitboard {
     match piece {
         Piece::Pawn if is_taking => get_pawn_attack_mask(square, color),
