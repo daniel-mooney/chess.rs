@@ -3,6 +3,8 @@ mod masks;
 
 use crate::primitives::{Bitboard, Square};
 
+use crate::test_support;
+
 /// Initialises all sliding piece attack maps
 pub fn init_sliding_attacks() {
     masks::init_sliding_occupancy_masks();
@@ -23,11 +25,7 @@ pub fn get_bishop_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
 
 /// Gets the attack map for a queen at `square` given the current board configuration `board_cfg`
 pub fn get_queen_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
-    let queen_occ_mask =
-        masks::get_rook_occupancy_mask(square) | masks::get_bishop_occupancy_mask(square);
-    let occ = board_cfg & queen_occ_mask;
-
-    magic::get_queen_attack(square, occ)
+    get_bishop_attack(square, board_cfg) | get_rook_attack(square, board_cfg)
 }
 
 #[cfg(test)]

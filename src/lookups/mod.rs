@@ -7,6 +7,8 @@ use fixed::{
 };
 use sliding::{get_bishop_attack, get_queen_attack, get_rook_attack};
 
+use crate::test_support;
+
 /// Initialises the attack map tables for all piece types
 pub fn init_attack_maps() {
     fixed::init_fixed_attacks();

@@ -7,8 +7,11 @@ pub mod game;
 
 mod lookups;
 
-#[cfg(test)]
+#[cfg(any(test, debug_assertions))]
 mod test_support;
+
+pub use game::Game;
+pub use position::Position;
 
 
 pub fn init() {

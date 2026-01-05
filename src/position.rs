@@ -1,10 +1,11 @@
 use std::str::FromStr;
 
-use crate::errors::IllegalMove;
 use crate::lookups::get_attack_mask;
 use crate::primitives::{Bitboard, CastlingRights, Color, Move, Piece, PromotionPiece, Square, CastlingDirection};
 use crate::{errors, lookups};
 use strum::{EnumCount, IntoEnumIterator};
+
+use crate::test_support;
 
 pub struct Position {
     pieces: [[Bitboard; Piece::COUNT]; Color::COUNT],       // [color][piece]
@@ -58,6 +59,10 @@ impl Position {
             n_fullmoves: 1,
             square_map: [None; Square::COUNT]
         }
+    }
+
+    pub fn side_to_move(&self) -> Color {
+        self.side_to_move
     }
 
     /// Sets all squares in the square map using the pieces bitboards
@@ -279,77 +284,6 @@ impl Position {
         self.square_map[square]
     }
 
-    pub fn make_move(&mut self, mv: Move) -> Result<(), errors::IllegalMove> {
-        // Check legality of the move i.e. using lookup tables, is the piece there, etc
-        // Manages all entries in the position struct
-        let (from, to, promo) = mv.unpack();
-        let (from_color, from_piece) = self.square_map[from].ok_or(errors::IllegalMove::MissingPiece)?;
-        
-        // Check if trying to move to a square already occupied by a friendly piece.
-        let mut is_taking = false;
-        if let Some((to_color, _)) = self.square_map[to] {
-            if to_color == from_color {
-                return Err(errors::IllegalMove::InvalidCapture);
-            } else {
-                is_taking = true;
-            }
-        }
-
-        // Check if `to` square valid for piece type and board configuration
-        let attack_mask = get_attack_mask(
-            from,
-            from_piece,
-            from_color,
-            self.occupied(),
-            is_taking
-        );
-
-        if !attack_mask.is_set(to) {
-            return Err(errors::IllegalMove::InvalidMotion);
-        }
-
-        // Promotion checks
-        // Pawns must promote on final rank. Only pawns on the final rank can promote
-        let is_pawn_promo_sq = from_piece == Piece::Pawn && matches!(to.rank(), 0 | 7);
-        if promo.is_some() != is_pawn_promo_sq {
-            return Err(errors::IllegalMove::InvalidPromotion);
-        }
-
-        // Remove piece from bitboard to see if its pinned
-        self.pieces[from_color][from_piece].clear(from);
-        self.square_map[from] = None;
-
-        if self.is_checked(from_color) {
-            // Undo piece removal if it causes a pin
-            self.pieces[from_color][from_piece].set(from);
-            self.square_map[from] = Some((from_color, from_piece));
-
-            return Err(errors::IllegalMove::Pinned);
-        }
-
-        // Make the move i.e. update bitboard of from piece and to piece (if taking)
-        if is_taking {
-            let (to_color, to_piece) = self.square_map[to].unwrap();
-            self.pieces[to_color][to_piece].clear(to);
-            self.square_map[to] = None;
-        }
-        
-        if let Some(promo_piece) = promo {
-            // Promotion move
-            self.pieces[from_color][Piece::from(promo_piece)].set(to);
-            self.square_map[to] = Some((from_color, Piece::from(promo_piece)));
-        } else {
-            // Normal move
-            self.pieces[from_color][from_piece].set(to);
-            self.square_map[to] = Some((from_color, from_piece));
-        }
-
-        // TODO: EP, Castling, halfmove/fullmove clock updates
-        self.side_to_move = self.side_to_move.opposite();
-        Ok(())
-    }
-
-    
     pub fn apply_move(&mut self, mv: Move) -> Result<UndoMove, errors::IllegalMove> {
         let move_info = self.validate_move(mv)?;
         let mv_undo = self.apply_move_unchecked(move_info);
@@ -403,6 +337,8 @@ impl Position {
             let capture_square = Self::get_en_passant_capture_square(from, to);
             self.remove_piece_at(capture_square);
         }
+
+        self.side_to_move = self.side_to_move.opposite();
 
         let undo_move = UndoMove {
             from: move_info.from,
@@ -510,6 +446,12 @@ impl Position {
                 self.occupied(),
                 is_capture
             );
+
+            // println!("[validate_move] Occupancy mask");
+            // test_support::bitboard_pprint(self.occupied());
+
+            // println!("[validate_move] Attack Mask:");
+            // test_support::bitboard_pprint(attack_mask);
 
             if !attack_mask.is_set(to) {
                 return Err(errors::IllegalMove::InvalidMotion);
@@ -626,6 +568,60 @@ impl Position {
         
         Ok(removed)
     }
+
+    pub fn as_string(&self) -> String {
+        const RESET: &str = "\x1b[0m";
+        const RANK: &str  = "\x1b[35m"; // magenta
+        const FILE: &str  = "\x1b[36m"; // cyan
+
+        let mut result = String::new();
+
+        for rank in (0..8).rev() {
+            // rank label
+            result.push_str(RANK);
+            result.push((b'1' + rank as u8) as char);
+            result.push_str(RESET);
+            result.push(' ');
+
+            for file in 0..8 {
+                let square = Square::try_from(rank * 8 + file).unwrap();
+                match self.square_map[square] {
+                    Some((Color::White, piece)) => result.push(match piece {
+                        Piece::Pawn => 'P',
+                        Piece::Knight => 'N',
+                        Piece::Bishop => 'B',
+                        Piece::Rook => 'R',
+                        Piece::Queen => 'Q',
+                        Piece::King => 'K',
+                    }),
+                    Some((Color::Black, piece)) => result.push(match piece {
+                        Piece::Pawn => 'p',
+                        Piece::Knight => 'n',
+                        Piece::Bishop => 'b',
+                        Piece::Rook => 'r',
+                        Piece::Queen => 'q',
+                        Piece::King => 'k',
+                    }),
+                    None => result.push('.'),
+                }
+                result.push(' ');
+            }
+            result.push('\n');
+        }
+
+    // file labels
+    result.push_str("  ");
+    for file in 0..8 {
+        result.push_str(FILE);
+        result.push((b'a' + file as u8) as char);
+        result.push_str(RESET);
+        result.push(' ');
+    }
+    result.push('\n');
+
+    result
+}
+
 
     #[deprecated]
     pub fn set_square(&mut self, color: Color, square: Square, piece: Piece) {

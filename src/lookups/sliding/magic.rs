@@ -97,16 +97,6 @@ pub(super) fn get_bishop_attack(square: Square, occ: Bitboard) -> Bitboard {
     bishop_attacks[square][magic_idx]
 }
 
-/// Gets the attack map for a queen at `square` given a relevant occupancy map.
-///
-/// A relevant occupancy map is one which only includes occupiable squares for the queen
-///
-/// # Panics
-/// Panics if [`ROOK_MAGICS`], [`ROOK_ATTACKS`], [`BISHOP_MAGICS`] or [`BISHOP_ATTACKS`] have not been initialised.
-pub(super) fn get_queen_attack(square: Square, occ: Bitboard) -> Bitboard {
-    get_rook_attack(square, occ) | get_bishop_attack(square, occ)
-}
-
 // ===================================== Private Helpers ====================================== //
 
 /// Initialises the magic number for each piece type at each square
