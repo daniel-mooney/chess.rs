@@ -5,8 +5,6 @@ use crate::primitives::{Bitboard, CastlingRights, Color, Move, Piece, PromotionP
 use crate::{errors, lookups};
 use strum::{EnumCount, IntoEnumIterator};
 
-use crate::test_support;
-
 pub struct Position {
     pieces: [[Bitboard; Piece::COUNT]; Color::COUNT],       // [color][piece]
     side_to_move: Color,

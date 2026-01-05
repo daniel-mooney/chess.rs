@@ -3,8 +3,6 @@ mod masks;
 
 use crate::primitives::{Bitboard, Square};
 
-use crate::test_support;
-
 /// Initialises all sliding piece attack maps
 pub fn init_sliding_attacks() {
     masks::init_sliding_occupancy_masks();
