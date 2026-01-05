@@ -398,6 +398,18 @@ impl Position {
 
         self.side_to_move = self.side_to_move.opposite();
 
+        // Update halfmove and fullmove clocks
+        if move_info.mover_piece == Piece::Pawn || move_info.captured.is_some() {
+            self.halfmove_clock = 0;
+        } else {
+            self.halfmove_clock = self.halfmove_clock.saturating_add(1);
+        }
+
+        // Next side to move
+        if self.side_to_move == Color::White {
+            self.n_fullmoves = self.n_fullmoves.saturating_add(1);
+        }
+
         undo_move
     }
 
