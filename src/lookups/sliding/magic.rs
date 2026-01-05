@@ -286,7 +286,7 @@ fn random_few_bits() -> u64 {
 /// occupancy maps of size `hash_bits` without collisions.
 fn find_magic(square: Square, hash_bits: usize, piece: Piece) -> Option<Magic> {
     debug_assert!(
-        hash_bits > 12,
+        hash_bits <= 12,
         "hash_bits amount can not be greater than 12."
     );
 
