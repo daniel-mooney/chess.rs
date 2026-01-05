@@ -585,6 +585,13 @@ impl Position {
             self.place_piece_at(cap_square, cap_color, cap_piece);
         }
 
+        self.side_to_move = undo.mover_color;
+
+        self.halfmove_clock = self.halfmove_clock.saturating_sub(1); // Approximation, saturates at zero
+        if undo.mover_color == Color::Black {
+            self.n_fullmoves = self.n_fullmoves.saturating_sub(1);
+        }
+
         self.castling_rights = undo.castling_rights;
         self.en_passant = undo.en_passant;
     }
