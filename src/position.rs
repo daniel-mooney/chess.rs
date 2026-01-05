@@ -297,6 +297,7 @@ impl Position {
     }
     
     fn apply_move_unchecked(&mut self, move_info: MoveInfo) -> UndoMove {
+        // TODO: update castling rights
         let from = move_info.from;
         let to = move_info.to;
         let mv_color = move_info.mover_color;
@@ -447,12 +448,6 @@ impl Position {
                 is_capture
             );
 
-            // println!("[validate_move] Occupancy mask");
-            // test_support::bitboard_pprint(self.occupied());
-
-            // println!("[validate_move] Attack Mask:");
-            // test_support::bitboard_pprint(attack_mask);
-
             if !attack_mask.is_set(to) {
                 return Err(errors::IllegalMove::InvalidMotion);
             }
@@ -493,8 +488,51 @@ impl Position {
     }
     
     pub fn unapply_move(&mut self, undo: UndoMove) {
+        // Some conditations are mutual exclusive e.g. castling and promotion. Could refactor??
+
         // Need to verify that the undo is valid i.e. linked to the current move
-        todo!()
+        // From square is always empty
+        // handle case of undo castling
+
+        // Undo promotion
+        if let Some(_) = undo.promotion {
+            self.remove_piece_at(undo.to);
+            // Piece::Pawn would be valid instead of mover_piece, but keep things general
+            self.place_piece_at(undo.to, undo.mover_color, undo.mover_piece);
+        }
+
+        // Undo motion
+        if let Some(castling_dir) = undo.castling {
+            match castling_dir {
+                CastlingDirection::KingSide if undo.mover_color == Color::White => {
+                    self.move_piece(undo.to, undo.from).ok();					        // Move king
+                    self.move_piece(Square::F1, Square::H1).ok();	 // move rook
+                }
+                CastlingDirection::QueenSide if undo.mover_color == Color::White => {
+                    self.move_piece(undo.to, undo.from).ok();					        // Move king
+                    self.move_piece(Square::D1, Square::A1).ok();	 // move rook
+                }
+                CastlingDirection::KingSide if undo.mover_color == Color::Black => {
+                    self.move_piece(undo.to, undo.from).ok();					        // Move king
+                    self.move_piece(Square::F8, Square::H8).ok();	 // move rook
+                }
+                CastlingDirection::QueenSide if undo.mover_color == Color::Black => {
+                    self.move_piece(undo.to, undo.from).ok();					        // Move king
+                    self.move_piece(Square::D8, Square::A8).ok();	 // move rook
+                }
+                _ => unreachable!()
+            }
+        } else {
+            self.move_piece(undo.to, undo.from).ok();
+        }
+
+        // Undo capture
+        if let Some((cap_color, cap_piece, cap_square)) = undo.captured_piece {
+            self.place_piece_at(cap_square, cap_color, cap_piece);
+        }
+
+        self.castling_rights = undo.castling_rights;
+        self.en_passant = undo.en_passant;
     }
 
     /// Returns `True` if the king with provided `color` is under check
@@ -549,7 +587,7 @@ impl Position {
     /// This method cannot overwrite another `Piece` i.e. `square` must already be empty
     fn place_piece_at(&mut self, square: Square, color: Color, piece: Piece) {
         debug_assert!(
-            self.square_map[square].is_none(),
+            !self.square_map[square].is_some(),
             "Trying to place a piece at an occupied square"
         );
         
@@ -685,7 +723,7 @@ pub struct UndoMove {
     promotion: Option<PromotionPiece>,
     castling: Option<CastlingDirection>,
     castling_rights: CastlingRights,            // Castling rights before the move
-    en_passant: Option<Square>,
+    en_passant: Option<Square>,                 // Last en passant square
 }
 
 #[cfg(test)]
