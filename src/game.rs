@@ -1,6 +1,6 @@
 use crate::errors::IllegalMove;
 use crate::position::{Position, UndoMove};
-use crate::primitives::{Move, Color, Piece, Square, CastlingRights};
+use crate::primitives::{Move, Color};
 
 
 
@@ -39,7 +39,9 @@ impl Game {
     }
 
     pub fn make_move(&mut self, mv: Move) -> Result<Option<Outcome>, IllegalMove> {
-        todo!() 
         // Doesn't check legality of move, just handles Undo
+        let undo = self.position.apply_move(mv)?;
+        self.history.push(undo);
+        Ok(None) // TODO: Check for game outcome
     }
 }
