@@ -285,9 +285,7 @@ fn random_few_bits() -> u64 {
 /// Finds a magic number for a given `square` and `piece` type which can hash
 /// occupancy maps of size `hash_bits` without collisions.
 fn find_magic(square: Square, hash_bits: usize, piece: Piece) -> Option<Magic> {
-    if hash_bits > 12 {
-        panic!("hash_bits amount can not be greater than 12.")
-    }
+    debug_assert!(hash_bits > 12, "hash_bits amount can not be greater than 12.");
 
     let occ_mask = match piece {
         Piece::Bishop => masks::get_bishop_occupancy_mask(square),
@@ -317,7 +315,7 @@ fn find_magic(square: Square, hash_bits: usize, piece: Piece) -> Option<Magic> {
 
     // Find magic number
     const MAX_TRIES: usize = 100_000_000;
-    let mut used: [Option<Bitboard>; 4096]; // used bitboard indices
+    
 
     'search_loop: for _ in 0..MAX_TRIES {
         // let magic = random_few_bits();
@@ -332,7 +330,7 @@ fn find_magic(square: Square, hash_bits: usize, piece: Piece) -> Option<Magic> {
             continue;
         }
 
-        used = [None; 4096]; // reset used
+        let mut used: [Option<Bitboard>; 4096] = [None; 4096];      // used bitboard indices
 
         // Check if two unique attack maps map to the same index
         for i in 0..((1u64 << n) as usize) {
@@ -340,8 +338,8 @@ fn find_magic(square: Square, hash_bits: usize, piece: Piece) -> Option<Magic> {
 
             match used[magic_idx] {
                 None => used[magic_idx] = Some(attack_maps[i]),
-                Some(x) if x == attack_maps[i] => {}
-                _ => continue 'search_loop,
+                Some(x) if x != attack_maps[i] => continue 'search_loop,        // Clash in attack maps
+                _ => {},
             }
         }
 
