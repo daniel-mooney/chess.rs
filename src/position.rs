@@ -295,6 +295,7 @@ impl Position {
         self.square_map[square]
     }
 
+    /// Applies a move to the position after validating its legality.
     pub fn apply_move(&mut self, mv: Move) -> Result<UndoMove, errors::IllegalMove> {
         let move_info = self.validate_move(mv)?;
         let mv_undo = self.apply_move_unchecked(move_info);
@@ -307,8 +308,12 @@ impl Position {
         Ok(mv_undo)
     }
 
+    /// Applies a validated move to the position without legality checks.
+    ////
+    /// # Safety
+    /// The provided `MoveInfo` must be validated using `validate_move` before calling this
+    /// function to ensure the move is legal.
     fn apply_move_unchecked(&mut self, move_info: MoveInfo) -> UndoMove {
-        // TODO: update castling rights
         let from = move_info.from;
         let to = move_info.to;
         let mv_color = move_info.mover_color;
@@ -512,9 +517,7 @@ impl Position {
     pub fn unapply_move(&mut self, undo: UndoMove) {
         // Some conditations are mutual exclusive e.g. castling and promotion. Could refactor??
 
-        // Need to verify that the undo is valid i.e. linked to the current move
-        // From square is always empty
-        // handle case of undo castling
+        // TODO: Need to verify that the undo is valid i.e. linked to the current move
 
         // Undo promotion
         if let Some(_) = undo.promotion {
