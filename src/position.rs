@@ -352,12 +352,78 @@ impl Position {
     
     pub fn apply_move(&mut self, mv: Move) -> Result<UndoMove, errors::IllegalMove> {
         let move_info = self.validate_move(mv)?;
+        let mv_undo = self.apply_move_unchecked(move_info);
 
-        todo!()
+        if self.is_checked(move_info.mover_color) {
+            self.unapply_move(mv_undo);     // Revert state
+            return Err(errors::IllegalMove::Pinned);
+        }
+
+        Ok(mv_undo)
     }
     
-    fn apply_move_unchecked(&mut self, mv: Move) -> UndoMove {
-        todo!()
+    fn apply_move_unchecked(&mut self, move_info: MoveInfo) -> UndoMove {
+        let from = move_info.from;
+        let to = move_info.to;
+        let mv_color = move_info.mover_color;
+
+        // Move piece(s)
+        if let Some(castling_dir) = move_info.castling {
+            match castling_dir {
+                CastlingDirection::KingSide if mv_color == Color::White => {
+                    self.move_piece(from, to).ok();					        // Move king
+                    self.move_piece(Square::H1, Square::F1).ok();	 // move rook
+                }
+                CastlingDirection::QueenSide if mv_color == Color::White => {
+                    self.move_piece(from, to).ok();					        // Move king
+                    self.move_piece(Square::A1, Square::D1).ok();	 // move rook
+                }
+                CastlingDirection::KingSide if mv_color == Color::Black => {
+                    self.move_piece(from, to).ok();					        // Move king
+                    self.move_piece(Square::H8, Square::F8).ok();	 // move rook
+                }
+                CastlingDirection::QueenSide if mv_color == Color::Black => {
+                    self.move_piece(from, to).ok();					        // Move king
+                    self.move_piece(Square::A8, Square::D8).ok();	 // move rook
+                }
+                _ => unreachable!()
+            }
+        } else {
+            self.move_piece(from, to).ok();
+        }
+
+        // Replace promoted pawn with promoted piece
+        if let Some(promo) = move_info.promotion {
+            self.remove_piece_at(to);
+            self.place_piece_at(to, mv_color, Piece::from(promo));
+        }
+
+        // Remove en passant captured pawn
+        if move_info.en_passant {
+            let capture_square = Self::get_en_passant_capture_square(from, to);
+            self.remove_piece_at(capture_square);
+        }
+
+        let undo_move = UndoMove {
+            from: move_info.from,
+            to: move_info.to,
+            mover_color: move_info.mover_color,
+            mover_piece: move_info.mover_piece,
+            captured_piece: move_info.captured.map(|(c, p)| {
+                let sq = if move_info.en_passant {
+                    Self::get_en_passant_capture_square(from, to)
+                } else {
+                    to
+                };
+                (c, p, sq)
+            }),
+            promotion: move_info.promotion,
+            castling: move_info.castling,
+            castling_rights: self.castling_rights,   // Castling rights before the move
+            en_passant: self.en_passant,
+        };
+
+        undo_move
     }
 
     /// Validates the legality of a move.
@@ -486,6 +552,7 @@ impl Position {
     
     pub fn unapply_move(&mut self, undo: UndoMove) {
         // Need to verify that the undo is valid i.e. linked to the current move
+        todo!()
     }
 
     /// Returns `True` if the king with provided `color` is under check
@@ -597,6 +664,7 @@ impl Position {
 }
 
 /// Information about a move that is given directly and implied
+#[derive(Clone, Copy, Debug)]
 struct MoveInfo {
     from: Square,
     to: Square,
@@ -611,10 +679,17 @@ struct MoveInfo {
 
 
 /// Stores information needed to undo a move
+#[derive(Clone, Copy, Debug)]
 pub struct UndoMove {
-    mv: Move,                                   // The move that was made
-    captured_piece: Option<(Piece, Square)>,    // Color inferred from side_to_move in [`Position`]
+    from: Square,
+    to: Square,
+    mover_color: Color,
+    mover_piece: Piece,
+    captured_piece: Option<(Color, Piece, Square)>,    // Color inferred from side_to_move in [`Position`]
+    promotion: Option<PromotionPiece>,
+    castling: Option<CastlingDirection>,
     castling_rights: CastlingRights,            // Castling rights before the move
+    en_passant: Option<Square>,
 }
 
 #[cfg(test)]
