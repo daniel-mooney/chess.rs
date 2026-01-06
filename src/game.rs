@@ -41,4 +41,19 @@ impl Game {
         self.history.push(undo);
         Ok(None) // TODO: Check for game outcome
     }
+
+    pub fn undo_move(&mut self) -> Option<()> {
+        let undo = self.history.pop()?;
+        self.position.unapply_move(undo);
+        Some(())
+    }
+
+    /// Returns true if the provided `color` is checkmated
+    fn is_checkmate(&self, color: Color) -> bool {
+        todo!()
+    }
+
+    fn is_draw(&self) -> Option<DrawReason> {
+        todo!()
+    }
 }
