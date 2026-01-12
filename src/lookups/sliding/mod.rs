@@ -2,10 +2,11 @@ mod magic;
 mod masks;
 
 use crate::primitives::{Bitboard, Square};
+pub use masks::get_between_mask;
 
 /// Initialises all sliding piece attack maps
 pub fn init_sliding_attacks() {
-    masks::init_sliding_occupancy_masks();
+    masks::init_sliding_masks();
     magic::init_magic_bitboards();
 }
 
@@ -26,6 +27,34 @@ pub fn get_queen_attack(square: Square, board_cfg: Bitboard) -> Bitboard {
     get_bishop_attack(square, board_cfg) | get_rook_attack(square, board_cfg)
 }
 
+/// Scans a ray from `start_square` in a direction given by `step` until it is
+/// blocked by a piece on `board`. Returns a ray mask which doesnot include `start_square`.
+fn scan_ray_until_blocked(
+    start_square: Square,
+    board: Bitboard,
+    step: impl Fn(Bitboard) -> Bitboard,
+    max_steps: usize,
+) -> Bitboard {
+    let mut out = Bitboard::EMPTY;
+    let mut bb = Bitboard::from(start_square);
+
+    for _ in 0..max_steps {
+        bb = step(bb);
+        if bb.is_empty() {
+            break;
+        }
+
+        out |= bb;
+
+        // Break if blocked by a piece on the board
+        if !(board & bb).is_empty() {
+            break;
+        }
+    }
+
+    out
+}
+
 #[cfg(test)]
 mod test {
     use super::*;
@@ -33,7 +62,7 @@ mod test {
 
     #[test]
     fn basic_rook_attack_map_1() {
-        masks::init_sliding_occupancy_masks();
+        masks::init_sliding_masks();
         init_sliding_attacks();
 
         let position = Position::blank();
@@ -63,7 +92,7 @@ mod test {
     #[ignore]
     fn basic_rook_attack_map_2() {
         println!();
-        masks::init_sliding_occupancy_masks();
+        masks::init_sliding_masks();
         init_sliding_attacks();
 
         #[rustfmt::skip]

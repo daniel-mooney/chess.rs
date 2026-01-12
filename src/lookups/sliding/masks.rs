@@ -1,4 +1,4 @@
-use crate::primitives::{Bitboard, Square};
+use crate::{primitives::{Bitboard, Square}};
 use log::warn;
 use std::sync::OnceLock;
 use strum::{EnumCount, IntoEnumIterator};
@@ -8,12 +8,16 @@ use strum::{EnumCount, IntoEnumIterator};
 static ROOK_OCCUPANCY_MASKS: OnceLock<[Bitboard; Square::COUNT]> = OnceLock::new();
 static BISHOP_OCCUPANCY_MASKS: OnceLock<[Bitboard; Square::COUNT]> = OnceLock::new();
 
+// BETWEEN_MASKS[a][b] masks the squares from a (exclusive) to b (inclusive).
+// Masks only move along valid motions i.e. diagonals, ranks and files.
+static BETWEEN_MASKS: OnceLock<[[Bitboard; Square::COUNT]; Square::COUNT]> = OnceLock::new();
 // ====================================== Public API ====================================== //
 
 /// Initialises the sliding piece occupancy map masks.
-pub(super) fn init_sliding_occupancy_masks() {
+pub(super) fn init_sliding_masks() {
     init_rook_occupancy_masks();
     init_bishop_occupancy_masks();
+    init_between_masks();
 }
 
 /// Returns the rook occupancy mask for a given square.
@@ -32,6 +36,17 @@ pub(super) fn get_bishop_occupancy_mask(square: Square) -> Bitboard {
         .get()
         .expect("Bishop occupancy masks not initialised");
     occupancy_masks[square]
+}
+
+/// Returns the between mask for two given squares.
+/// The mask is exclusive of `from` and inclusive of `to`.
+/// If `from` == `to`, then an empty mask is returned.
+#[inline]
+pub fn get_between_mask(from: Square, to: Square) -> Bitboard {
+    let inbetween_masks = BETWEEN_MASKS
+        .get()
+        .expect("Between masks not initialised");
+    inbetween_masks[from][to]
 }
 
 // ====================================== Private Helpers ====================================== //
@@ -111,6 +126,73 @@ fn generate_bishop_occupancy_map(square: Square) -> Bitboard {
     occupancy_mask &= !Bitboard::RANK_8;
 
     occupancy_mask
+}
+
+/// Initialises the BETWEEN_MASKS lookup table
+fn init_between_masks() {
+    if BETWEEN_MASKS.get().is_some() {
+        warn!("BETWEEN_MASK map is already initialised");
+        return;
+    }
+
+    let mut between_mask = [[Bitboard::EMPTY; Square::COUNT]; Square::COUNT];
+
+    for a in Square::iter() {
+        for b in Square::iter() {
+            between_mask[a][b] = generate_between_mask(a, b);
+        }
+    }
+
+    BETWEEN_MASKS.set(between_mask).ok();
+}
+
+/// Returns a `Bitboard` mask containing a contiguous set of squares
+/// starting at `from`(exclusive) and ending at `to` (inclusive).
+fn generate_between_mask(from: Square, to: Square) -> Bitboard {
+    // On the same diagonal if absdiff(rank) == absdiff(file)
+    let rank_diff = from.rank() as isize - to.rank() as isize;
+    let file_diff = from.file() as isize - to.file() as isize;
+
+    let mut mask = Bitboard::EMPTY;
+    let to_bb = Bitboard::from(to);
+
+    if rank_diff == 0 {
+        // On the same rank
+       if file_diff > 0 {
+           // right
+           mask = super::scan_ray_until_blocked(from, to_bb, |b| b >> 1, Bitboard::WIDTH);
+       } else if file_diff < 0 {
+           // left
+           mask = super::scan_ray_until_blocked(from, to_bb, |b| b >> 1, Bitboard::WIDTH);
+       }
+    } else if file_diff == 0 {
+        // On the same file
+        if rank_diff > 0 {
+            // up
+            mask = super::scan_ray_until_blocked(from, to_bb, |b| b << 8, Bitboard::HEIGHT);
+        } else if rank_diff < 0 {
+            // down
+            mask = super::scan_ray_until_blocked(from, to_bb, |b| b >> 8, Bitboard::HEIGHT);
+        }
+    } else if rank_diff.abs() == file_diff.abs() {
+        // diagonal
+        if rank_diff > 0 && file_diff > 0 {
+            // up-right 
+            mask = super::scan_ray_until_blocked(from, to_bb, |b| b << 9, 12);
+        } else if rank_diff > 0 && file_diff < 0 {
+            // up-left
+            mask = super::scan_ray_until_blocked(from, to_bb, |b| b << 7, 12);
+        } else if rank_diff < 0 && file_diff > 0 {
+            // down-right
+            mask = super::scan_ray_until_blocked(from, to_bb, |b| b >> 7, 12);
+        } else if rank_diff < 0 && file_diff < 0 {
+            // down-left
+            mask = super::scan_ray_until_blocked(from, to_bb, |b| b >> 9, 12);
+        }
+    }
+    // Case where rank_diff == file_diff == 0 intentionally left blank
+
+    mask
 }
 
 #[cfg(test)]

@@ -1,12 +1,13 @@
 use std::str::FromStr;
 
-use crate::lookups::get_attack_mask;
+use crate::lookups::{get_attack_mask, get_between_mask};
 use crate::primitives::{
     Bitboard, CastlingDirection, CastlingRights, Color, Move, Piece, PromotionPiece, Square,
 };
 use crate::{errors, lookups};
 use strum::{EnumCount, IntoEnumIterator};
 
+#[derive(Clone, Copy)]
 pub struct Position {
     pieces: [[Bitboard; Piece::COUNT]; Color::COUNT], // [color][piece]
     side_to_move: Color,
@@ -309,7 +310,7 @@ impl Position {
     }
 
     /// Applies a validated move to the position without legality checks.
-    ////
+    ///
     /// # Safety
     /// The provided `MoveInfo` must be validated using `validate_move` before calling this
     /// function to ensure the move is legal.
@@ -596,12 +597,111 @@ impl Position {
         self.en_passant = undo.en_passant;
     }
 
-    /// Returns `True` if the king with provided `color` is under check
+    /// Returns `true` if the king with `color` is under check.
     pub fn is_checked(&self, color: Color) -> bool {
         self.opponent_attack_map(color) & self.get_piece_bitboard(color, Piece::King)
             != Bitboard::EMPTY
+    } 
+
+    /// Returns `true` if the king with `color` is in checkmate
+    pub fn is_checkmate(&self, color: Color) -> bool {
+        // 1. Check if the king has any valid moves, if not, look at blocking/taking. Taking one
+        //    of the attacking pieces shuld be in the set of valid moves, if possible.
+        // 2. If two pieces attacking, only option is to move the king
+        // 3. If only one attack piece and no valid moves, must block/take with another piece.
+        if !self.is_checked(color) {
+            return false;
+        }
+
+        let king_sq = self.pieces[color][Piece::King].as_square().unwrap();
+        let king_moves = get_attack_mask(
+            king_sq, 
+            Piece::King, 
+            color, 
+            self.occupied(), 
+            false,               // Taking is irrelevant for king movement
+        );
+        
+        let king_can_move = !(king_moves
+            & !self.opponent_attack_map(color) 
+            & !self.get_color_bitboard(color))
+            .is_empty();
+
+        if king_can_move {
+            return false;
+        }
+
+        let checkers = self.get_checkers(color);
+
+        // Only option is to move if more than one checker. Last if covers movement
+        if checkers.len() > 1 {
+            return true;    
+        }
+
+        // TODO: if only one checker and no valid king moves
+        // must block or take with another piece.
+        self.can_block_check(color, checkers[0].1)        // can assume checkers.len() == 1
     }
 
+    /// Returns `true` if the check given by the attacker on `attack_sq`
+    /// can be blocked by a friendly piece. This includes taking the
+    /// attacking piece.
+    fn can_block_check(&self, king_color: Color, attacker_sq: Square) -> bool {
+        let (att_color, _) = self.square_map[attacker_sq].expect("Attacker square must contain a piece"); 
+        debug_assert!(att_color != king_color, "Can only check an opposing color's king");
+
+        // TOOO:
+        // 1. Only check the between squares i.e. between attacker and king
+        // 2. The Knight's check cannot be blocked, only taken
+        // 3. The friendly piece blocking the check cannot be pinned itself
+
+        let king_sq = self.pieces[king_color][Piece::King].as_square().expect("Missing king");
+
+        let checking_mask = get_between_mask(attacker_sq, king_sq);
+
+        for sq in Square::iter() {
+            let defending_piece = match self.square_map[sq] {
+                Some((c, p)) if c == king_color => p,
+                _ => continue
+            };
+            
+            // is_taking == true for capturing using pawn (doesn't effect other pieces).
+            // Blocking covered next.
+            let defender_capture_mask = get_attack_mask(
+                sq,
+                defending_piece,
+                king_color,
+                self.occupied(), 
+                true
+            );
+
+            let defense_mask = defender_capture_mask & self.pin_map(sq, king_color);
+
+            // Can take
+            if defense_mask.is_set(attacker_sq) {
+                return true;
+            }
+
+          let defender_capture_mask = get_attack_mask(
+                sq,
+                defending_piece,
+                king_color,
+                self.occupied(), 
+                false
+            );
+
+            let defense_mask = defender_capture_mask & self.pin_map(sq, king_color);
+
+            // Can block
+            if !(checking_mask & defense_mask).is_empty() {
+                return true;
+            }
+        }
+
+        false
+    }
+
+    /// Returns a `Bitboard` of `color`'s opponent's attack map
     fn opponent_attack_map(&self, color: Color) -> Bitboard {
         let mut opp_attack_map = Bitboard::EMPTY;
         let board_cfg = self.occupied();
@@ -613,14 +713,65 @@ impl Position {
 
             if opp_color == color.opposite() {
                 opp_attack_map |= lookups::get_attack_mask(
-                    sq, opp_piece, color, board_cfg,
-                    true, // Only care about if taking scenario when in check
+                    sq, opp_piece, opp_color, board_cfg, true, // Only care about if taking scenario when in check
                 );
             }
         }
 
         opp_attack_map
     }
+
+    /// Returns an vector of opponent pieces which are checking the
+    /// `color` king.
+    fn get_checkers(&self, king_color: Color) -> Vec<(Piece, Square)> {
+        // TODO: this could be more efficient
+        let mut checkers: Vec<(Piece, Square)> = Vec::new();
+        let king_bb = self.pieces[king_color][Piece::King];
+
+        for sq in Square::iter() {
+            let (color, piece) = match self.square_map[sq] {
+                Some((color, piece)) if color != king_color => {
+                    (color, piece)
+                },
+                _ => continue
+            };
+
+            let attack_map = get_attack_mask(
+                sq,
+                piece,
+                color,
+                self.occupied(),
+                true
+            );
+            
+            // King bb and attack map overlap
+            let is_checking = !(attack_map & king_bb).is_empty();
+
+            if is_checking {
+                checkers.push((piece, sq));
+            }
+        }
+        checkers
+    }
+
+    /// Returns the pin movement restriction Bitboard mask.
+    /// This is not the same as a motion mask for a given piece
+    fn pin_map(&self, sq: Square, color: Color) -> Bitboard {
+        let mut position_rm = self.clone();
+        position_rm.remove_piece_at(sq);
+
+        let checkers = position_rm.get_checkers(color);
+
+        if checkers.is_empty() {
+            return Bitboard::FULL;
+        } else if checkers.len() > 1 || matches!(checkers[0].0, Piece::Pawn | Piece::Knight) {
+            return Bitboard::EMPTY;
+        }         
+
+        // Can only move along attack corridor.
+        let king_sq = self.pieces[color][Piece::King].as_square().expect("Missing king");
+        get_between_mask(checkers[0].1, king_sq)
+    } 
 
     // The `remove_piece_at`, `place_piece_at` and `move_piece` functions are used to maintain
     // the invariant between pieces and square_map local to each other
@@ -679,7 +830,8 @@ impl Position {
 
         Ok(removed)
     }
-
+    
+    /// Convenience function for displaying a position in a text terminal
     pub fn as_string(&self) -> String {
         const RESET: &str = "\x1b[0m";
         const RANK: &str = "\x1b[35m"; // magenta

@@ -39,18 +39,21 @@ impl Game {
         // Doesn't check legality of move, just handles Undo
         let undo = self.position.apply_move(mv)?;
         self.history.push(undo);
-        Ok(None) // TODO: Check for game outcome
+
+        let next_to_go = self.position().side_to_move();
+
+        // Could be more efficient to see if checked, before checking mate.
+        if self.position().is_checkmate(next_to_go) {
+            return Ok(Some(Outcome::Checkmate { winner: next_to_go.opposite() }));
+        }
+
+        Ok(None) // TODO: Check for draw
     }
 
     pub fn undo_move(&mut self) -> Option<()> {
         let undo = self.history.pop()?;
         self.position.unapply_move(undo);
         Some(())
-    }
-
-    /// Returns true if the provided `color` is checkmated
-    fn is_checkmate(&self, color: Color) -> bool {
-        todo!()
     }
 
     fn is_draw(&self) -> Option<DrawReason> {

@@ -1,4 +1,4 @@
-use std::ops;
+use std::{ops, u64};
 use strum::EnumCount;
 use strum_macros::{Display, EnumCount, EnumIter, EnumString};
 
@@ -333,6 +333,7 @@ impl<T> ops::IndexMut<Square> for [T; Square::COUNT] {
 
 impl Bitboard {
     pub const EMPTY: Bitboard = Bitboard(0);
+    pub const FULL: Bitboard = Bitboard(u64::MAX);
     pub const HEIGHT: usize = 8;
     pub const WIDTH: usize = 8;
 
@@ -363,6 +364,16 @@ impl Bitboard {
 
     pub const fn as_u64(self) -> u64 {
         self.0
+    }
+
+    pub fn as_square(&self) -> Option<Square> {
+        debug_assert!(
+            self.0.count_ones() == 1, 
+            "Only Bitboards representing a single piece can be converted to a square"
+        );
+
+        let idx = self.0.trailing_zeros();
+        Square::try_from(idx as u8).ok()
     }
 
     /// Initialise the DIAGONALS_MASK array

@@ -209,51 +209,25 @@ fn generate_attack_table(
     attack_maps
 }
 
-/// Scans a ray from `start_square` in a direction given by `step` until it is
-/// blocked by a piece on `board`. Returns a ray mask which doesnot include `start_square`.
-fn scan_ray_until_blocked(
-    start_square: Square,
-    board: Bitboard,
-    step: impl Fn(Bitboard) -> Bitboard,
-    max_steps: usize,
-) -> Bitboard {
-    let mut out = Bitboard::EMPTY;
-    let mut bb = Bitboard::from(start_square);
 
-    for _ in 0..max_steps {
-        bb = step(bb);
-        if bb.is_empty() {
-            break;
-        }
-
-        out |= bb;
-
-        // Break if blocked by a piece on the board
-        if !(board & bb).is_empty() {
-            break;
-        }
-    }
-
-    out
-}
 
 /// Returns an attack mask for the provided `board` configuration with a rook at `square`
 fn rook_attack_mask(square: Square, board: Bitboard) -> Bitboard {
     // Union of rays in all rook directions
-    scan_ray_until_blocked(square, board, |b| b << 8, Bitboard::HEIGHT)         // Up
-        | scan_ray_until_blocked(square, board, |b| b >> 8, Bitboard::HEIGHT)   // Down
-        | scan_ray_until_blocked(square, board, |b| (b & !Bitboard::FILE_A) >> 1, Bitboard::WIDTH)    // Left
-        | scan_ray_until_blocked(square, board, |b| (b & !Bitboard::FILE_H) << 1, Bitboard::WIDTH)
+    super::scan_ray_until_blocked(square, board, |b| b << 8, Bitboard::HEIGHT)         // Up
+        | super::scan_ray_until_blocked(square, board, |b| b >> 8, Bitboard::HEIGHT)   // Down
+        | super::scan_ray_until_blocked(square, board, |b| (b & !Bitboard::FILE_A) >> 1, Bitboard::WIDTH)    // Left
+        | super::scan_ray_until_blocked(square, board, |b| (b & !Bitboard::FILE_H) << 1, Bitboard::WIDTH)
     // Right
 }
 
 /// Returns an attack mask for the provided `board` configuration with a bishop at `square`
 fn bishop_attack_mask(square: Square, board: Bitboard) -> Bitboard {
     // Union of rays in all bishop directions
-    scan_ray_until_blocked(square, board, |b| (b & !Bitboard::FILE_H) << 9, 12)      // Up-Right
-        | scan_ray_until_blocked(square, board, |b| (b & !Bitboard::FILE_A) << 7, 12)   // Up-Left
-        | scan_ray_until_blocked(square, board, |b| (b & !Bitboard::FILE_H) >> 7, 12)   // Down-Right
-        | scan_ray_until_blocked(square, board, |b| (b & !Bitboard::FILE_A) >> 9, 12)
+    super::scan_ray_until_blocked(square, board, |b| (b & !Bitboard::FILE_H) << 9, 12)      // Up-Right
+        | super::scan_ray_until_blocked(square, board, |b| (b & !Bitboard::FILE_A) << 7, 12)   // Up-Left
+        | super::scan_ray_until_blocked(square, board, |b| (b & !Bitboard::FILE_H) >> 7, 12)   // Down-Right
+        | super::scan_ray_until_blocked(square, board, |b| (b & !Bitboard::FILE_A) >> 9, 12)
     // Down-Left
 }
 
