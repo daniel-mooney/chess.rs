@@ -605,12 +605,7 @@ impl Position {
 
     /// Returns `true` if the king with `color` is in checkmate
     pub fn is_checkmate(&self, color: Color) -> bool {
-        // 1. Check if the king has any valid moves, if not, look at blocking/taking. Taking one
-        //    of the attacking pieces shuld be in the set of valid moves, if possible.
-        // 2. If two pieces attacking, only option is to move the king
-        // 3. If only one attack piece and no valid moves, must block/take with another piece.
         if !self.is_checked(color) {
-            // println!("[is_checkmate == false]: not in check");
             return false;
         }
 
@@ -629,7 +624,6 @@ impl Position {
             .is_empty();
 
         if king_can_move {
-            // println!("[is_checkmate == false]: king can move");
             return false;
         }
 
@@ -637,12 +631,9 @@ impl Position {
 
         // Only option is to move if more than one checker. Last if covers movement
         if checkers.len() > 1 {
-            // println!("[is_checkmate == true]: more than one checker");
             return true;    
         }
 
-        // TODO: if only one checker and no valid king moves
-        // must block or take with another piece.
         !self.can_block_check(color, checkers[0].1)        // can assume checkers.len() == 1
     }
 
@@ -652,11 +643,6 @@ impl Position {
     fn can_block_check(&self, king_color: Color, attacker_sq: Square) -> bool {
         let (att_color, _) = self.square_map[attacker_sq].expect("Attacker square must contain a piece"); 
         debug_assert!(att_color != king_color, "Can only check an opposing color's king");
-
-        // TOOO:
-        // 1. Only check the between squares i.e. between attacker and king
-        // 2. The Knight's check cannot be blocked, only taken
-        // 3. The friendly piece blocking the check cannot be pinned itself
 
         let king_sq = self.pieces[king_color][Piece::King].as_square().expect("Missing king");
 
