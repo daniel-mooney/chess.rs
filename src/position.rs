@@ -610,6 +610,7 @@ impl Position {
         // 2. If two pieces attacking, only option is to move the king
         // 3. If only one attack piece and no valid moves, must block/take with another piece.
         if !self.is_checked(color) {
+            // println!("[is_checkmate == false]: not in check");
             return false;
         }
 
@@ -628,6 +629,7 @@ impl Position {
             .is_empty();
 
         if king_can_move {
+            // println!("[is_checkmate == false]: king can move");
             return false;
         }
 
@@ -635,12 +637,13 @@ impl Position {
 
         // Only option is to move if more than one checker. Last if covers movement
         if checkers.len() > 1 {
+            // println!("[is_checkmate == true]: more than one checker");
             return true;    
         }
 
         // TODO: if only one checker and no valid king moves
         // must block or take with another piece.
-        self.can_block_check(color, checkers[0].1)        // can assume checkers.len() == 1
+        !self.can_block_check(color, checkers[0].1)        // can assume checkers.len() == 1
     }
 
     /// Returns `true` if the check given by the attacker on `attack_sq`
